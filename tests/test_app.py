@@ -361,7 +361,7 @@ def test_users_filter_promote_and_safe_delete(app, admin):
     assert 'favicon.ico' in page and 'logo.png' in page
     assert 'data-confirm-title="Sign out?"' in page and 'data-confirm-title="Delete contributor?"' in page
     assert 'data-confirm-title="Delete account?"' in page and ">View profile</a>" in page
-    assert 'theme-toggle' in page and 'icons.svg' in page
+    assert 'theme-toggle' in page and 'icons.svg' in page and 'id="toasts"' in page
     assert 'data-auto-filter' in page and 'filter-submit' in page
 
     # Only an admin can promote, and only an active account can be promoted.

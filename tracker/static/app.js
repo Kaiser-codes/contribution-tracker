@@ -30,33 +30,62 @@ document.querySelectorAll('form[data-auto-filter]').forEach(form => {
   }
 });
 
-function notify(text, kind) {
-  const note = document.createElement('p');
-  note.className = `flash ${kind} toast`;
-  note.textContent = text;               // textContent: never interpreted as HTML
-  document.getElementById('messages').append(note);
-  setTimeout(() => note.remove(), 4000);
+// One shared status toast (the usual autosave pattern): a toggle flips it
+// from "Saving…" to the specific outcome in place, rather than stacking a
+// new alert for every step. Sticky while a save is in flight; timed
+// dismissal once it settles (errors stay up longer so they can be read).
+let statusTimer = null;
+function notify(text, kind = 'success', sticky = false) {
+  const stack = document.getElementById('toasts') || document.getElementById('messages') || document.body;
+  let note = stack.querySelector('.status-toast');
+  if (!note) {
+    note = document.createElement('p');
+    note.className = 'flash toast status-toast';
+    note.setAttribute('role', 'status');
+    const icon = document.createElement('span');
+    icon.className = 'toast-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    const message = document.createElement('span');
+    message.className = 'toast-text';
+    note.append(icon, message);
+    stack.append(note);
+  }
+  clearTimeout(statusTimer);
+  note.className = `flash toast status-toast ${kind}`;
+  note.querySelector('.toast-text').textContent = text;   // textContent: never interpreted as HTML
+  if (!sticky) {
+    statusTimer = setTimeout(() => {
+      note.classList.add('leaving');
+      setTimeout(() => note.remove(), 260);
+    }, kind === 'error' ? 5200 : 2800);
+  }
+  return note;
 }
 
 // Completion checkboxes save immediately and report success or failure.
+let latestSave = 0;
 document.querySelectorAll('input.toggle').forEach(box => box.addEventListener('change', async () => {
+  const completed = box.checked;
+  const saveId = ++latestSave;       // only the newest change owns the status toast
   box.disabled = true;
-  notify('Saving…', 'warn');
+  notify('Saving…', 'saving', true);
   try {
     const response = await fetch(box.dataset.url, {
       method: 'POST',
       headers: { 'X-CSRF-Token': token, 'X-Requested-With': 'fetch' },
-      body: new URLSearchParams({ completed: box.checked ? '1' : '0' }),
+      body: new URLSearchParams({ completed: completed ? '1' : '0' }),
     });
-    const data = await response.json();
-    if (!data.ok) throw new Error(data.error);
+    const data = await response.json().catch(() => ({}));
+    if (!data.ok) throw new Error(data.error || 'Please try again.');
     const badge = box.closest('tr').querySelector('.badge.status');
     if (badge && data.status) { badge.className = `badge status ${data.status}`; badge.textContent = data.label; }
-    notify('Saved.', 'success');
+    if (saveId === latestSave)
+      notify(completed ? 'Marked as completed.' : 'Marked as not completed.', 'success');
     if ('reload' in box.dataset) location.reload();
   } catch (error) {
-    box.checked = !box.checked;          // show the real, unchanged state
-    notify(`Not saved: ${error.message}`, 'error');
+    box.checked = !completed;        // show the real, unchanged state
+    if (saveId === latestSave)
+      notify(`Couldn't save: ${error.message}`, 'error');
   } finally {
     box.disabled = false;
   }
