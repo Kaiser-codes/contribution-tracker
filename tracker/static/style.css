@@ -542,8 +542,10 @@ time { color: var(--muted); font-size: .82rem; margin-right: 6px; }
 }
 html.collapsed .bell-badge { position: absolute; top: 2px; right: 2px; margin: 0; }
 .notification-panel {
-  position: absolute; left: calc(100% + 10px); bottom: 0; width: 340px; max-width: calc(100vw - 100px);
-  max-height: 70vh; overflow: auto; z-index: 60; padding: 16px;
+  /* Fixed layer outside the sidebar (whose overflow would clip an absolute panel);
+     app.js anchors it next to the bell button on open. */
+  position: fixed; left: 260px; top: 80px; width: 340px; max-width: calc(100vw - 24px);
+  max-height: 70vh; overflow: auto; z-index: 80; padding: 16px;
   background: var(--card); color: var(--ink); border: 1px solid var(--line);
   border-radius: var(--radius); box-shadow: var(--shadow-lg);
   animation: rise var(--dur-med) var(--ease) both;

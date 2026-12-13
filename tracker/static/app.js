@@ -183,12 +183,30 @@ if (notificationsWrap) {
   const bellBtn = notificationsWrap.querySelector('.notification-btn');
   const panel = document.getElementById('notification-panel');
   const closePanel = () => { panel.hidden = true; bellBtn.setAttribute('aria-expanded', 'false'); bellBtn.focus(); };
+  const positionPanel = () => {
+    if (window.matchMedia('(max-width: 800px)').matches) {   // CSS bottom-sheet layout
+      panel.style.left = panel.style.top = panel.style.bottom = '';
+      return;
+    }
+    const r = bellBtn.getBoundingClientRect();
+    const w = panel.offsetWidth || 340, h = panel.offsetHeight;
+    let left = r.right + 10;
+    if (left + w > window.innerWidth - 12) left = Math.max(12, window.innerWidth - w - 12);
+    panel.style.left = left + 'px';
+    panel.style.top = Math.min(Math.max(12, r.top), Math.max(12, window.innerHeight - h - 12)) + 'px';
+    panel.style.bottom = 'auto';
+  };
   bellBtn.addEventListener('click', () => {
     panel.hidden = !panel.hidden;
     bellBtn.setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) {
+      positionPanel();
+      requestAnimationFrame(positionPanel);
+      setTimeout(positionPanel, 320);   // settle after any sidebar width transition
+    }
   });
   document.addEventListener('click', event => {
-    if (!panel.hidden && !notificationsWrap.contains(event.target)) {
+    if (!panel.hidden && !notificationsWrap.contains(event.target) && !panel.contains(event.target)) {
       panel.hidden = true;
       bellBtn.setAttribute('aria-expanded', 'false');
     }
@@ -196,6 +214,7 @@ if (notificationsWrap) {
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !panel.hidden) { event.preventDefault(); closePanel(); }
   });
+  window.addEventListener('resize', () => { if (!panel.hidden) positionPanel(); });
 }
 
 // Sidebar collapse (presentation only; remembered locally, never sent to the server).

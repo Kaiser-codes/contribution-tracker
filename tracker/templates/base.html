@@ -46,6 +46,18 @@
     <button type="button" class="linkish notification-btn" aria-expanded="false" aria-controls="notification-panel" aria-label="Notifications{% if notification_count %}: {{ notification_count }} pending submission(s){% endif %}" title="Notifications">
       <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-bell"></use></svg><span class="nav-label">Notifications</span>{% if notification_count %}<span class="bell-badge">{{ notification_count }}</span>{% endif %}
     </button>
+
+  </div>
+  {% endif %}
+  <button type="button" class="linkish theme-toggle" aria-pressed="false" aria-label="Switch to dark mode" title="Dark mode">
+    <svg viewBox="0 0 24 24" class="nav-icon theme-icon-sun" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-sun"></use></svg><svg viewBox="0 0 24 24" class="nav-icon theme-icon-moon" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-moon"></use></svg><span class="nav-label theme-label">Dark mode</span>
+  </button>
+  <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="sidebar" aria-label="Collapse sidebar" title="Collapse sidebar">
+    <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-chevrons-left"></use></svg>
+  </button>
+</nav>
+{% endif %}
+{% if g.user and g.user.role == 'admin' %}
     <div class="notification-panel" id="notification-panel" hidden role="dialog" aria-label="Pending submissions">
       <h3>Pending submissions</h3>
       {% if notifications %}
@@ -70,15 +82,6 @@
       {% endif %}
       {% if pending_users_count %}<p class="muted"><a href="{{ url_for('admin.users') }}">{{ pending_users_count }} account(s) await approval</a></p>{% endif %}
     </div>
-  </div>
-  {% endif %}
-  <button type="button" class="linkish theme-toggle" aria-pressed="false" aria-label="Switch to dark mode" title="Dark mode">
-    <svg viewBox="0 0 24 24" class="nav-icon theme-icon-sun" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-sun"></use></svg><svg viewBox="0 0 24 24" class="nav-icon theme-icon-moon" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-moon"></use></svg><span class="nav-label theme-label">Dark mode</span>
-  </button>
-  <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="sidebar" aria-label="Collapse sidebar" title="Collapse sidebar">
-    <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-chevrons-left"></use></svg>
-  </button>
-</nav>
 {% endif %}
 <main id="main" tabindex="-1">
   <div id="messages" aria-live="polite">
