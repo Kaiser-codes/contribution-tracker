@@ -18,7 +18,7 @@
 {% for status, rows in groups %}
   <h2>{{ label(status) }}</h2>
   <div class="project-list">{% for p, pr in rows %}
-    <article class="card project-row">
+    <article class="card project-row stretched-card">
       <div>
         <h3><a href="{{ url_for('admin.project', project_id=p.id) }}">{{ p.name }}</a></h3>
         <p class="muted clip">{{ p.description or 'No description' }}</p>

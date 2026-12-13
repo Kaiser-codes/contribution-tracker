@@ -511,6 +511,16 @@ def test_icon_assets_match_sprite():
     assert templates.count("<use ") == templates.count('<svg viewBox="0 0 24 24"')   # every icon scales, none clip
 
 
+def test_project_cards_are_fully_clickable(app, admin):
+    a = new_project(admin, "Alpha")
+    assert "project-row stretched-card" in admin.get("/admin/projects").get_data(as_text=True)
+    sam, sam_id = register(app, admin, "sam")
+    member = add_member(app, admin, a, source=f"user:{sam_id}")
+    assert "member-project-card stretched-card" in sam.get("/me/projects").get_data(as_text=True)
+    post(sam, "/me/submit", {**entry_data(member, "Pending work"), "project_id": a})
+    assert "queue-card stretched-card" in admin.get("/admin/pending").get_data(as_text=True)
+
+
 def test_review_from_contributions_and_notification_bell(app, admin):
     a = new_project(admin, "Alpha")
     sam, sam_id = register(app, admin, "sam")

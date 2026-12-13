@@ -627,6 +627,16 @@ progress.mini-progress { height: 7px; margin-top: 10px; }
   transition: transform var(--dur-med) var(--ease), box-shadow var(--dur-med) var(--ease), border-color var(--dur-med) var(--ease);
 }
 .project-row:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); border-color: var(--accent-line); }
+
+/* Whole-card links: the title anchor stretches over the card; interactive
+   descendants (forms/buttons/inputs) stay clickable above it. */
+.stretched-card { position: relative; }
+.stretched-card h2 > a::after, .stretched-card h3 > a::after {
+  content: ""; position: absolute; inset: 0;
+}
+.stretched-card:focus-within { border-color: var(--accent-line); box-shadow: var(--shadow-sm), 0 0 0 3px rgb(37 99 235 / 0.18); }
+.stretched-card form, .stretched-card button, .stretched-card input,
+.stretched-card select, .stretched-card textarea, .stretched-card summary { position: relative; z-index: 1; }
 .project-row h3 { margin-bottom: 2px; font-size: 1.05rem; }
 .project-row h3 a { color: var(--ink); text-decoration: none; }
 .project-row h3 a:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }

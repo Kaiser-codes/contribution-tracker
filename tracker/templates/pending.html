@@ -6,9 +6,9 @@
 <div class="pending-layout">
   <div>
   {% for c in entries %}
-  <article class="card queue-card">
+  <article class="card queue-card stretched-card">
     <div>
-      <h2>{{ c.title }}</h2>
+      <h2><a href="{{ url_for('admin.contribution_edit', project_id=c.project_id, entry_id=c.id) }}">{{ c.title }}</a></h2>
       <p class="muted">Submitted by {{ c.contributor_name }} · {{ c.project_name }} · {{ c.category }} · {{ c.performed_at }}{% if c.effort_value is not none %} · {{ '%g'|format(c.effort_value) }} {{ c.effort_unit }}{% endif %} · {{ label(c.status) }} {{ ui.badge(c.review_status) }}</p>
       <p class="wrap">{{ c.description }}</p>
       {% if c.evidence %}<p class="muted wrap">Evidence: {{ c.evidence }}</p>{% endif %}
