@@ -532,6 +532,31 @@ time { color: var(--muted); font-size: .82rem; margin-right: 6px; }
 }
 .btn-small { padding: 5px 12px; font-size: .85rem; border-radius: 8px; }
 
+/* ---------- Notifications bell + panel ---------- */
+.notifications { position: relative; }
+.notification-btn { position: relative; }
+.bell-badge {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 999px; background: var(--accent); color: #fff;
+  font-size: .72rem; font-weight: 750; line-height: 1; margin-left: auto;
+}
+html.collapsed .bell-badge { position: absolute; top: 2px; right: 2px; margin: 0; }
+.notification-panel {
+  position: absolute; left: calc(100% + 10px); bottom: 0; width: 340px; max-width: calc(100vw - 100px);
+  max-height: 70vh; overflow: auto; z-index: 60; padding: 16px;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow-lg);
+  animation: rise var(--dur-med) var(--ease) both;
+}
+.notification-panel h3 { margin-bottom: 8px; }
+.notification-item { border-top: 1px solid var(--line); padding: 10px 0; }
+.notification-item p { margin: 0 0 6px; }
+.notification-actions, .review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.notification-actions button, .review-actions button { height: 32px; padding: 0 10px; font-size: .85rem; }
+@media (max-width: 800px) {
+  .notification-panel { position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; width: auto; max-width: none; max-height: 60vh; }
+}
+
 /* ---------- Dashboard stat cards ---------- */
 .dash-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
 .dash-stat {

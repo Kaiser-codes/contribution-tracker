@@ -64,9 +64,18 @@ def create_app(data_dir=None, testing=False) -> Flask:
 
     @app.context_processor
     def template_globals():
-        return dict(csrf_token=csrf_token, projects_for_switcher=admin.project_choices, label=lambda v: services.LABELS.get(v, v),
-                    CATEGORIES=services.CATEGORIES, STATUSES=services.STATUSES,
-                    password_min_length=auth.password_min_length())
+        globals_ = dict(csrf_token=csrf_token, projects_for_switcher=admin.project_choices, label=lambda v: services.LABELS.get(v, v),
+                        CATEGORIES=services.CATEGORIES, STATUSES=services.STATUSES,
+                        password_min_length=auth.password_min_length(),
+                        notifications=[], notification_count=0, pending_users_count=0)
+        if g.user and g.user["role"] == "admin":
+            from . import stats
+            globals_["notifications"] = stats.contributions({"review": "pending"}, limit=5)
+            globals_["notification_count"] = db.one(
+                "SELECT COUNT(*) AS n FROM contributions WHERE deleted_at IS NULL AND review_status = 'pending'")["n"]
+            globals_["pending_users_count"] = db.one(
+                "SELECT COUNT(*) AS n FROM users WHERE account_status = 'pending'")["n"]
+        return globals_
 
     @app.after_request
     def security_headers(response):

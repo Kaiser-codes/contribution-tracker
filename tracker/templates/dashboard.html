@@ -4,7 +4,6 @@
 <header class="page-head">
   <div><h1>Admin dashboard</h1><span class="db-pill">Local-first · SQLite</span></div>
   <div class="actions">
-    {% if counts.pending %}<a class="button icon-btn" href="{{ url_for('admin.pending') }}" aria-label="{{ counts.pending }} pending submission(s) — review queue" title="Pending submissions">{{ stat_icon('bell') }}{% if counts.pending %}<span class="bell-count">{{ counts.pending }}</span>{% endif %}</a>{% endif %}
     <a class="button primary" href="{{ url_for('admin.project_new') }}">Create project</a>
   </div>
 </header>
@@ -32,7 +31,7 @@
   </div>
 </div>
 
-{% if counts.pending_users %}<p class="flash warn"><a href="{{ url_for('admin.users') }}">{{ counts.pending_users }} account(s) await approval</a>.</p>{% endif %}
+{% if counts.pending or counts.pending_users %}<p class="flash warn">{% if counts.pending %}<a href="{{ url_for('admin.pending') }}">{{ counts.pending }} submission(s) await review</a>. {% endif %}{% if counts.pending_users %}<a href="{{ url_for('admin.users') }}">{{ counts.pending_users }} account(s) await approval</a>.{% endif %}</p>{% endif %}
 {% if not counts.projects %}<p class="empty">No projects yet. <a href="{{ url_for('admin.project_new') }}">Create your first project</a>.</p>{% endif %}
 
 <div class="dash-main">

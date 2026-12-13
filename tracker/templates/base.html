@@ -41,6 +41,37 @@
     {{ link('auth.profile', 'Profile', 'user') }}
     <form method="post" action="{{ url_for('auth.logout') }}" id="signout-form" data-confirm="Are you sure you want to sign out of Contribution Tracker?" data-confirm-title="Sign out?" data-confirm-label="Sign out">{% include 'csrf.html' %}<button class="linkish" title="Sign out">{{ icon('logout') }}<span class="nav-label">Sign out</span></button></form>
   </div>
+  {% if g.user.role == 'admin' %}
+  <div class="notifications" data-notifications>
+    <button type="button" class="linkish notification-btn" aria-expanded="false" aria-controls="notification-panel" aria-label="Notifications{% if notification_count %}: {{ notification_count }} pending submission(s){% endif %}" title="Notifications">
+      <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-bell"></use></svg><span class="nav-label">Notifications</span>{% if notification_count %}<span class="bell-badge">{{ notification_count }}</span>{% endif %}
+    </button>
+    <div class="notification-panel" id="notification-panel" hidden role="dialog" aria-label="Pending submissions">
+      <h3>Pending submissions</h3>
+      {% if notifications %}
+        {% for c in notifications %}
+        <div class="notification-item">
+          <p><strong>{{ c.title }}</strong> <span class="badge {{ c.review_status }}">{{ label(c.review_status) }}</span><br><span class="muted">{{ c.contributor_name }} · {{ c.project_name }} · {{ c.performed_at }}{% if c.effort_value is not none %} · {{ '%g' | format(c.effort_value) }} {{ c.effort_unit }}{% endif %}</span></p>
+          {% if c.project_status == 'archived' %}
+          <p class="muted">Project archived — reopen to review.</p>
+          {% else %}
+          <form method="post" action="{{ url_for('admin.review', entry_id=c.id) }}" class="notification-actions">{% include 'csrf.html' %}
+            <button class="primary" name="decision" value="approve_complete">Approve as completed</button>
+            <button name="decision" value="approve">Approve</button>
+            <button name="decision" value="revise">Revise</button>
+            <button class="danger" name="decision" value="reject">Reject</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+        <p><a href="{{ url_for('admin.pending') }}">View all {{ notification_count }} in Pending submissions</a></p>
+      {% else %}
+        <p class="muted">No pending submissions.</p>
+      {% endif %}
+      {% if pending_users_count %}<p class="muted"><a href="{{ url_for('admin.users') }}">{{ pending_users_count }} account(s) await approval</a></p>{% endif %}
+    </div>
+  </div>
+  {% endif %}
   <button type="button" class="linkish theme-toggle" aria-pressed="false" aria-label="Switch to dark mode" title="Dark mode">
     <svg viewBox="0 0 24 24" class="nav-icon theme-icon-sun" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-sun"></use></svg><svg viewBox="0 0 24 24" class="nav-icon theme-icon-moon" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-moon"></use></svg><span class="nav-label theme-label">Dark mode</span>
   </button>

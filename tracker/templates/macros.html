@@ -44,7 +44,7 @@
 {% macro entries(rows, admin=false, show_project=true, empty="No contributions match.") %}
 {% if rows %}
 <div class="scroll"><table class="sortable">
-<thead><tr><th>Done</th><th>Date</th><th>Contribution</th><th>Contributor</th>{% if show_project %}<th>Project</th>{% endif %}<th>Category</th><th>Status</th><th>Effort</th><th>Source</th></tr></thead>
+<thead><tr><th>Done</th><th>Date</th><th>Contribution</th><th>Contributor</th>{% if show_project %}<th>Project</th>{% endif %}<th>Category</th><th>Status</th><th>Effort</th><th>Source</th>{% if admin %}<th>Review</th>{% endif %}</tr></thead>
 <tbody>
 {% for c in rows %}
 <tr>
@@ -65,6 +65,15 @@
   <td><span class="badge status {{ c.status }}">{{ label(c.status) }}</span>{% if c.review_status in ('pending','rejected') %} <small>review: {{ label(c.review_status)|lower }}</small>{% endif %}</td>
   <td>{% if c.effort_value is not none %}{{ '%g'|format(c.effort_value) }} {{ c.effort_unit }}{% endif %}</td>
   <td>{{ label(c.source) }}<div class="muted">{{ c.recorded_by }}<br>recorded {{ c.created_at[:10] }}</div></td>
+  {% if admin %}
+  <td>{% if c.review_status == 'pending' %}{% if c.project_status == 'archived' %}<span class="muted">Archived — reopen to review</span>{% else %}
+    <form method="post" action="{{ url_for('admin.review', entry_id=c.id) }}" class="review-actions">{% include 'csrf.html' %}
+      <button class="primary btn-small" name="decision" value="approve_complete">Approve as completed</button>
+      <button class="btn-small" name="decision" value="approve">Approve</button>
+      <button class="btn-small" name="decision" value="revise">Revise</button>
+      <button class="danger btn-small" name="decision" value="reject">Reject</button>
+    </form>{% endif %}{% elif c.review_status == 'rejected' %}<span class="muted">Rejected</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+  {% endif %}
 </tr>
 {% endfor %}
 </tbody></table></div>

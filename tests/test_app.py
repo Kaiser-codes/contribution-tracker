@@ -511,6 +511,40 @@ def test_icon_assets_match_sprite():
     assert templates.count("<use ") == templates.count('<svg viewBox="0 0 24 24"')   # every icon scales, none clip
 
 
+def test_review_from_contributions_and_notification_bell(app, admin):
+    a = new_project(admin, "Alpha")
+    sam, sam_id = register(app, admin, "sam")
+    member = add_member(app, admin, a, source=f"user:{sam_id}")
+    for title in ("First pending", "Second pending"):
+        post(sam, "/me/submit", {**entry_data(member, title), "project_id": a})
+    first, second = [r[0] for r in rows(app, "SELECT id FROM contributions ORDER BY id")]
+
+    page = admin.get("/admin/").get_data(as_text=True)
+    assert "2 submission(s) await review" in page and "data-notifications" in page
+    assert "First pending" in page and "Second pending" in page
+    assert ">Review</th>" in admin.get("/admin/contributions").get_data(as_text=True)
+
+    response = post(admin, f"/admin/pending/{first}", {"decision": "approve_complete"},
+                    headers={"Referer": "http://localhost/admin/contributions"})
+    assert "/admin/contributions" in response.location
+    assert rows(app, "SELECT review_status, status FROM contributions WHERE id = ?", first) == [("approved", "completed")]
+
+    response = post(admin, f"/admin/pending/{second}", {"decision": "approve"},
+                    headers={"Referer": "http://localhost/admin/"})
+    assert response.location.endswith("/admin/")
+    assert rows(app, "SELECT review_status, status FROM contributions WHERE id = ?", second) == [("approved", "in_progress")]
+    assert "submission(s) await review" not in admin.get("/admin/").get_data(as_text=True)
+
+    b = new_project(admin, "Beta")
+    member_b = add_member(app, admin, b, source=f"user:{sam_id}")
+    post(sam, "/me/submit", {**entry_data(member_b, "Archived pending"), "project_id": b})
+    archived_entry = rows(app, "SELECT id FROM contributions WHERE title = 'Archived pending'")[0][0]
+    post(admin, f"/admin/projects/{b}/status", {"status": "archived"})
+    assert "Project archived — reopen to review" in admin.get("/admin/").get_data(as_text=True)
+    post(admin, f"/admin/pending/{archived_entry}", {"decision": "approve_complete"})
+    assert rows(app, "SELECT review_status FROM contributions WHERE id = ?", archived_entry) == [("pending",)]
+
+
 def test_admin_creates_test_user(app, admin):
     a = new_project(admin, "Alpha")
     assert "Add a registered user" in admin.get("/admin/users").get_data(as_text=True)

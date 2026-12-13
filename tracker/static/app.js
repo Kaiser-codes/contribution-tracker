@@ -177,6 +177,27 @@ if (themeToggles.length) {
   }));
 }
 
+// Notifications bell panel (pending submissions with inline review actions).
+const notificationsWrap = document.querySelector('[data-notifications]');
+if (notificationsWrap) {
+  const bellBtn = notificationsWrap.querySelector('.notification-btn');
+  const panel = document.getElementById('notification-panel');
+  const closePanel = () => { panel.hidden = true; bellBtn.setAttribute('aria-expanded', 'false'); bellBtn.focus(); };
+  bellBtn.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    bellBtn.setAttribute('aria-expanded', String(!panel.hidden));
+  });
+  document.addEventListener('click', event => {
+    if (!panel.hidden && !notificationsWrap.contains(event.target)) {
+      panel.hidden = true;
+      bellBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !panel.hidden) { event.preventDefault(); closePanel(); }
+  });
+}
+
 // Sidebar collapse (presentation only; remembered locally, never sent to the server).
 // The initial state is applied pre-paint by sidebar-init.js (<html class>); here we
 // only sync the button's aria state and handle clicks.

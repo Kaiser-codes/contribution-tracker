@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import secrets
+from urllib.parse import urlparse
 from datetime import date
 
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect,
@@ -469,7 +470,12 @@ def review(entry_id):
                  f"Submission {decision.replace('_', ' and ')}: {entry['title']}", entry["project_id"],
                  services.changes(entry, fields))
     services.touch_project(entry["project_id"])
-    return done("Review saved.", "admin.pending")
+    db.get_db().commit()
+    flash("Review saved.", "success")
+    referrer = urlparse(request.referrer or "")
+    if referrer.netloc == request.host:      # came from the bell/contributions: stay there
+        return redirect(request.referrer)
+    return redirect(url_for("admin.pending"))
 
 
 # ---------- users ----------
