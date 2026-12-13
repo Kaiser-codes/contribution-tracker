@@ -41,7 +41,7 @@
       {% if recent_reviews %}
         {% for c in recent_reviews %}
         <div class="review-row">
-          <span><span class="who-name">{{ c.title }}</span><br><span class="muted">{{ c.contributor_name }} · {{ c.project_name }} · {{ c.category }} · {{ c.performed_at }}{% if c.effort_value is not none %} · {{ '%g' | format(c.effort_value) }} {{ c.effort_unit }}{% endif %}</span></span>
+          <span class="review-row-main"><span class="who-name">{{ c.title }}</span><br><span class="muted">{{ c.contributor_name }} · {{ c.project_name }} · {{ c.category }} · {{ c.performed_at }}{% if c.effort_value is not none %} · {{ '%g' | format(c.effort_value) }} {{ c.effort_unit }}{% endif %}</span></span>
           <span class="row">{{ ui.badge(c.review_status) }}<a class="button btn-small" href="{{ url_for('admin.pending') }}">Review</a></span>
         </div>
         {% endfor %}

@@ -43,36 +43,36 @@
 
 {% macro entries(rows, admin=false, show_project=true, empty="No contributions match.") %}
 {% if rows %}
-<div class="scroll"><table class="sortable">
+<div class="scroll entries-scroll"><table class="sortable entries-table">
 <thead><tr><th>Done</th><th>Date</th><th>Contribution</th><th>Contributor</th>{% if show_project %}<th>Project</th>{% endif %}<th>Category</th><th>Status</th><th>Effort</th><th>Source</th>{% if admin %}<th>Review</th>{% endif %}</tr></thead>
 <tbody>
 {% for c in rows %}
-<tr>
-  <td>{% if admin %}
+<tr class="entry-row{% if show_project %} has-project{% endif %}{% if admin %} is-admin{% endif %}">
+  <td class="cell-done">{% if admin %}
     {% set locked = c.project_status == 'archived' or c.review_status in ('pending', 'rejected') %}
     <input type="checkbox" class="toggle" aria-label="Completed: {{ c.title }}" {% if c.is_completed %}checked{% endif %} {% if locked %}disabled{% endif %}
       data-url="{{ url_for('admin.contribution_toggle', project_id=c.project_id, entry_id=c.id) }}">
   {% else %}<span aria-label="{{ 'Completed' if c.is_completed else 'Not completed' }}">{{ '✓' if c.is_completed else '–' }}</span>{% endif %}</td>
-  <td class="nowrap">{{ c.performed_at }}</td>
-  <td>{% if admin %}<a href="{{ url_for('admin.contribution_edit', project_id=c.project_id, entry_id=c.id) }}">{{ c.title }}</a>
-      {% elif c.review_status == 'pending' and c.source == 'user_submission' %}<a href="{{ url_for('member.submit', entry_id=c.id) }}">{{ c.title }}</a>
+  <td class="cell-date nowrap" data-label="Date">{{ c.performed_at }}</td>
+  <td class="cell-title">{% if admin %}<a class="entry-title" href="{{ url_for('admin.contribution_edit', project_id=c.project_id, entry_id=c.id) }}">{{ c.title }}</a>
+      {% elif c.review_status == 'pending' and c.source == 'user_submission' %}<a class="entry-title" href="{{ url_for('member.submit', entry_id=c.id) }}">{{ c.title }}</a>
       {% else %}<b>{{ c.title }}</b>{% endif %}
       {% if c.description %}<div class="muted clip">{{ c.description }}</div>{% endif %}
       {% if c.task_title %}<div class="muted">Task: {{ c.task_title }}</div>{% endif %}</td>
-  <td>{{ c.contributor_name }}</td>
-  {% if show_project %}<td>{{ c.project_name }}</td>{% endif %}
-  <td>{{ c.category }}</td>
-  <td><span class="badge status {{ c.status }}">{{ label(c.status) }}</span>{% if c.review_status in ('pending','rejected') %} <small>review: {{ label(c.review_status)|lower }}</small>{% endif %}</td>
-  <td>{% if c.effort_value is not none %}{{ '%g'|format(c.effort_value) }} {{ c.effort_unit }}{% endif %}</td>
-  <td>{{ label(c.source) }}<div class="muted">{{ c.recorded_by }}<br>recorded {{ c.created_at[:10] }}</div></td>
+  <td class="cell-person" data-label="Contributor">{{ c.contributor_name }}</td>
+  {% if show_project %}<td class="cell-project" data-label="Project">{{ c.project_name }}</td>{% endif %}
+  <td class="cell-category" data-label="Category">{{ c.category }}</td>
+  <td class="cell-status" data-label="Status"><span class="badge status {{ c.status }}">{{ label(c.status) }}</span>{% if c.review_status in ('pending','rejected') %} <small>review: {{ label(c.review_status)|lower }}</small>{% endif %}</td>
+  <td class="cell-effort" data-label="Effort">{% if c.effort_value is not none %}{{ '%g'|format(c.effort_value) }} {{ c.effort_unit }}{% endif %}</td>
+  <td class="cell-source" data-label="Source">{{ label(c.source) }}<div class="muted">{{ c.recorded_by }}<br>recorded {{ c.created_at[:10] }}</div></td>
   {% if admin %}
-  <td>{% if c.review_status == 'pending' %}{% if c.project_status == 'archived' %}<span class="muted">Archived — reopen to review</span>{% else %}
+  <td class="cell-review" data-label="Review">{% if c.review_status == 'pending' %}{% if c.project_status == 'archived' %}<span class="muted">Archived — reopen to review</span>{% else %}
     <form method="post" action="{{ url_for('admin.review', entry_id=c.id) }}" class="review-actions">{% include 'csrf.html' %}
       <button class="primary btn-small" name="decision" value="approve_complete">Approve as completed</button>
       <button class="btn-small" name="decision" value="approve">Approve</button>
       <button class="btn-small" name="decision" value="revise">Revise</button>
       <button class="danger btn-small" name="decision" value="reject">Reject</button>
-    </form>{% endif %}{% elif c.review_status == 'rejected' %}<span class="muted">Rejected</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+    </form>{% endif %}{% elif c.review_status == 'rejected' %}<span class="muted">Rejected</span>{% else %}<span class="muted review-none">—</span>{% endif %}</td>
   {% endif %}
 </tr>
 {% endfor %}
@@ -82,7 +82,7 @@
 
 {% macro leaderboard(s) %}
 {% if s.leaderboard %}
-<div class="scroll"><table class="sortable">
+<div class="scroll leaderboard-scroll"><table class="sortable leaderboard-table">
 <thead><tr><th>Contributor</th><th>Completed</th><th>In progress</th><th>Hours</th><th>Points</th><th>Tasks done</th><th>Categories</th><th>Last activity</th><th>Indicator</th></tr></thead>
 <tbody>{% for p in s.leaderboard %}<tr><td>{{ p.name }} <small class="muted">#{{ p.id }}</small></td><td>{{ p.completed }}</td><td>{{ p.in_progress }}</td>
 <td>{{ '%g'|format(p.hours) }}</td><td>{{ '%g'|format(p.points) }}</td><td>{{ p.tasks_done }}</td><td>{{ p.categories }}</td><td class="nowrap">{{ p.last_activity }}</td><td><b>{{ '%g'|format(p.score) }}</b></td></tr>{% endfor %}</tbody>

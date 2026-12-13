@@ -59,11 +59,12 @@
 {% endif %}
 {% if g.user and g.user.role == 'admin' %}
     <div class="notification-panel" id="notification-panel" hidden role="dialog" aria-label="Pending submissions">
-      <h3>Pending submissions</h3>
+      <div class="notification-panel-head"><h3>Pending submissions</h3><button type="button" class="icon-btn notification-close" aria-label="Close notifications" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-x"></use></svg></button></div>
       {% if notifications %}
         {% for c in notifications %}
         <div class="notification-item">
-          <p><strong>{{ c.title }}</strong> <span class="badge {{ c.review_status }}">{{ label(c.review_status) }}</span><br><span class="muted">{{ c.contributor_name }} · {{ c.project_name }} · {{ c.performed_at }}{% if c.effort_value is not none %} · {{ '%g' | format(c.effort_value) }} {{ c.effort_unit }}{% endif %}</span></p>
+          <p class="notification-head"><strong>{{ c.title }}</strong> <span class="badge {{ c.review_status }}">{{ label(c.review_status) }}</span></p>
+          <p class="notification-meta">{{ c.contributor_name }} · {{ c.project_name }} · {{ c.performed_at }}{% if c.effort_value is not none %} · {{ '%g' | format(c.effort_value) }} {{ c.effort_unit }}{% endif %}</p>
           {% if c.project_status == 'archived' %}
           <p class="muted">Project archived — reopen to review.</p>
           {% else %}

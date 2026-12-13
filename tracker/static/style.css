@@ -338,7 +338,7 @@ legend { font-weight: 700; padding: 0 6px; }
 .title { justify-content: space-between; margin-bottom: 14px; }
 .actions, .filters { margin-bottom: 16px; }
 .filters { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-sm); animation: rise var(--dur-slow) var(--ease) both; }
-.filters label { flex: 1 1 150px; }
+.filters label { flex: 1 1 150px; min-width: 0; }
 .filters button, .filters .button { align-self: flex-end; }
 .filters a { align-self: center; padding: 8px 4px; }
 /* Uniform control heights so every filter bar lines up on one baseline. */
@@ -368,10 +368,14 @@ html.js form[data-auto-filter] .filter-submit { display: none; }
 
 /* ---------- Tables ---------- */
 .scroll {
-  overflow-x: auto; margin-bottom: 16px; min-width: 0;
+  overflow-x: auto; margin-bottom: 16px; min-width: 0; max-width: 100%;
+  overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
   border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--surface); box-shadow: var(--shadow-sm);
 }
+/* Wide comparison tables keep a readable minimum and scroll sideways
+   instead of crushing their columns on narrow screens. */
+.leaderboard-table { min-width: 680px; }
 table { width: 100%; border-collapse: collapse; background: var(--surface); }
 th, td { text-align: left; vertical-align: top; padding: 11px 14px; border-bottom: 1px solid var(--line); }
 tbody tr { transition: background var(--dur-fast) var(--ease); }
@@ -554,9 +558,23 @@ html.collapsed .bell-badge { position: absolute; top: 2px; right: 2px; margin: 0
 .notification-item { border-top: 1px solid var(--line); padding: 10px 0; }
 .notification-item p { margin: 0 0 6px; }
 .notification-actions, .review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.notification-actions button, .review-actions button { height: 32px; padding: 0 10px; font-size: .85rem; }
+.notification-actions button, .review-actions button {
+  height: auto; min-height: 36px; padding: 6px 10px; font-size: .85rem;
+  line-height: 1.3; white-space: normal; text-align: center;
+}
+/* The notification panel has a fixed width, so review actions always sit
+   in a tidy 2×2 grid there instead of wrapping irregularly. */
+.notification-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.notification-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.notification-panel-head h3 { margin-bottom: 0; }
+.notification-close { flex: none; }
+.notification-head { overflow-wrap: anywhere; }
+.notification-meta { color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
+.review-row-main { min-width: 0; overflow-wrap: anywhere; }
+.review-row .row { flex: none; }
 @media (max-width: 800px) {
   .notification-panel { position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; width: auto; max-width: none; max-height: 60vh; }
+  .notification-actions button { min-height: 44px; }
 }
 
 /* ---------- Dashboard stat cards ---------- */
@@ -654,10 +672,20 @@ progress.mini-progress { height: 7px; margin-top: 10px; }
 /* ---------- Pending / review queue ---------- */
 .pending-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .queue-card { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 18px; margin-bottom: 14px; }
-.queue-card h2 { font-size: 1.08rem; margin-bottom: 4px; }
-.queue-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; margin: 0; padding: 0; }
-.queue-actions button { width: 100%; text-align: center; }
+.queue-card h2 { font-size: 1.08rem; margin-bottom: 6px; }
+.queue-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin: 0 0 12px; }
+.queue-meta dt { color: var(--muted); font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px; }
+.queue-meta dd { margin: 0; font-weight: 550; overflow-wrap: anywhere; }
+.queue-evidence { border-left: 3px solid var(--accent-line); padding-left: 10px; }
+/* Review actions sit in their own ruled-off zone so the decision area
+   reads as one tidy group instead of floating loose in the card. */
+.queue-actions {
+  display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+  margin: 0; padding: 4px 0 4px 18px; border-left: 1px solid var(--line);
+}
+.queue-actions button { width: 100%; min-height: 42px; padding: 8px 10px; line-height: 1.3; text-align: center; }
 .queue-actions .muted { align-self: center; text-align: center; }
+.review-label { color: var(--muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 
 @media (max-width: 1100px) {
   .dash-main { grid-template-columns: 1fr; }
@@ -668,8 +696,14 @@ progress.mini-progress { height: 7px; margin-top: 10px; }
   .dash-stats { grid-template-columns: 1fr; }
   .dash-col2 { grid-template-columns: 1fr; }
   .queue-card { grid-template-columns: 1fr; }
-  .queue-actions { flex-direction: row; flex-wrap: wrap; }
-  .queue-actions button { flex: 1 1 150px; width: auto; }
+  .queue-actions {
+    flex-direction: row; flex-wrap: wrap;
+    border-left: 0; border-top: 1px solid var(--line);
+    padding: 14px 0 2px; margin-top: 4px;
+  }
+  .queue-actions .review-label { flex-basis: 100%; }
+  .queue-actions button { flex: 1 1 150px; width: auto; min-height: 48px; }
+  .review-row { align-items: flex-start; }
   .project-row { grid-template-columns: minmax(0, 1fr) auto; }
   .project-meta { grid-column: 1 / -1; align-items: flex-start; text-align: left; flex-direction: row; flex-wrap: wrap; align-items: center; }
 }
@@ -698,6 +732,102 @@ progress.mini-progress { height: 7px; margin-top: 10px; }
     transition: background-color .3s ease, border-color .3s ease, color .3s ease,
                 fill .3s ease, stroke .3s ease, box-shadow .3s ease !important;
   }
+}
+
+/* ---------- Contributions table → cards (narrow screens) ----------
+   The table has 9–10 columns, so on a phone it can only be read by
+   scrolling sideways — and the Review actions fall off the right edge.
+   Below 900px each row becomes a card instead: the same markup (sorting,
+   completion toggles and review forms keep working), presented as a
+   title, a status line, labelled detail pairs, and a full-width review
+   button grid. No horizontal scrolling, nothing cut off. */
+@media (max-width: 900px) {
+  .entries-scroll {
+    overflow: visible; border: 0; background: transparent; box-shadow: none;
+  }
+  .entries-table, .entries-table tbody { display: block; width: auto; background: transparent; }
+  .entries-table thead { display: none; }
+  .entries-table .entry-row {
+    display: grid; position: relative;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "title title"
+      "status status"
+      "date category"
+      "person effort"
+      "source source";
+    column-gap: 18px; row-gap: 4px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow-sm); padding: 14px 16px 16px; margin: 0 0 12px;
+  }
+  .entries-table .entry-row.has-project {
+    grid-template-areas:
+      "title title"
+      "status status"
+      "date category"
+      "person project"
+      "effort source";
+  }
+  .entries-table .entry-row.is-admin {
+    grid-template-areas:
+      "title title"
+      "status status"
+      "date category"
+      "person effort"
+      "source source"
+      "review review";
+  }
+  .entries-table .entry-row.has-project.is-admin {
+    grid-template-areas:
+      "title title"
+      "status status"
+      "date category"
+      "person project"
+      "effort source"
+      "review review";
+  }
+  .entries-table tbody tr:hover { background: var(--card); }
+  .entries-table td { display: block; min-width: 0; padding: 6px 0; border-bottom: 0; }
+  .entries-table .cell-title { grid-area: title; padding: 2px 52px 4px 0; }
+  .entries-table .entry-title {
+    color: var(--ink); font-size: 1.05rem; font-weight: 650; line-height: 1.35;
+    text-decoration: none; overflow-wrap: anywhere;
+  }
+  .entries-table .entry-title:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+  .entries-table .clip { max-width: none; }
+  /* Completion toggle keeps a full 44px touch target, clear of the title. */
+  .entries-table .cell-done {
+    position: absolute; top: 6px; right: 6px; z-index: 1;
+    width: 44px; height: 44px; padding: 0; display: grid; place-items: center;
+  }
+  .entries-table .cell-done input[type="checkbox"] { width: 24px; height: 24px; margin: 0; }
+  .entries-table .cell-status { grid-area: status; border-top: 1px solid var(--line); margin-top: 2px; padding-top: 10px; }
+  .entries-table .cell-date { grid-area: date; }
+  .entries-table .cell-person { grid-area: person; }
+  .entries-table .cell-project { grid-area: project; }
+  .entries-table .cell-category { grid-area: category; }
+  .entries-table .cell-effort { grid-area: effort; }
+  .entries-table .cell-effort:empty { display: none; }
+  .entries-table .cell-source { grid-area: source; }
+  .entries-table td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 3px;
+    color: var(--muted); font-size: .68rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .06em;
+  }
+  /* Review zone: ruled off at the foot of the card, buttons in a 2×2 grid
+     with proper touch targets — never off-screen, never clipped. */
+  .entries-table .cell-review {
+    grid-area: review; border-top: 1px solid var(--line);
+    margin-top: 8px; padding-top: 12px;
+  }
+  .entries-table .cell-review:has(.review-none) { display: none; }
+  .entries-table .review-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+  .entries-table .review-actions button { min-height: 48px; height: auto; padding: 8px 10px; }
+}
+@media (max-width: 430px) {
+  /* One comfortable action per row on very small phones. */
+  .entries-table .review-actions { grid-template-columns: 1fr; }
+  .entries-table .review-actions button { min-height: 44px; }
 }
 
 /* ---------- Reduced motion ---------- */

@@ -9,14 +9,22 @@
   <article class="card queue-card stretched-card">
     <div>
       <h2><a href="{{ url_for('admin.contribution_edit', project_id=c.project_id, entry_id=c.id) }}">{{ c.title }}</a></h2>
-      <p class="muted">Submitted by {{ c.contributor_name }} · {{ c.project_name }} · {{ c.category }} · {{ c.performed_at }}{% if c.effort_value is not none %} · {{ '%g'|format(c.effort_value) }} {{ c.effort_unit }}{% endif %} · {{ label(c.status) }} {{ ui.badge(c.review_status) }}</p>
+      <dl class="queue-meta">
+        <div><dt>Submitted by</dt><dd>{{ c.contributor_name }}</dd></div>
+        <div><dt>Project</dt><dd>{{ c.project_name }}</dd></div>
+        <div><dt>Category</dt><dd>{{ c.category }}</dd></div>
+        <div><dt>Date</dt><dd>{{ c.performed_at }}</dd></div>
+        {% if c.effort_value is not none %}<div><dt>Effort</dt><dd>{{ '%g'|format(c.effort_value) }} {{ c.effort_unit }}</dd></div>{% endif %}
+        <div><dt>Status</dt><dd>{{ label(c.status) }} {{ ui.badge(c.review_status) }}</dd></div>
+      </dl>
       <p class="wrap">{{ c.description }}</p>
-      {% if c.evidence %}<p class="muted wrap">Evidence: {{ c.evidence }}</p>{% endif %}
+      {% if c.evidence %}<p class="muted wrap queue-evidence">Evidence: {{ c.evidence }}</p>{% endif %}
     </div>
     {% if c.project_status == 'archived' %}
     <p class="queue-actions muted">Project is archived. Reopen it to review.</p>
     {% else %}
     <form method="post" action="{{ url_for('admin.review', entry_id=c.id) }}" class="actions queue-actions">{% include 'csrf.html' %}
+      <span class="review-label">Review submission</span>
       <button class="primary" name="decision" value="approve_complete">Approve as completed</button>
       <button name="decision" value="approve">Approve, still in progress</button>
       <button name="decision" value="revise">Ask for revision</button>

@@ -183,6 +183,7 @@ if (notificationsWrap) {
   const bellBtn = notificationsWrap.querySelector('.notification-btn');
   const panel = document.getElementById('notification-panel');
   const closePanel = () => { panel.hidden = true; bellBtn.setAttribute('aria-expanded', 'false'); bellBtn.focus(); };
+  panel.querySelector('.notification-close')?.addEventListener('click', closePanel);
   const positionPanel = () => {
     if (window.matchMedia('(max-width: 800px)').matches) {   // CSS bottom-sheet layout
       panel.style.left = panel.style.top = panel.style.bottom = '';
