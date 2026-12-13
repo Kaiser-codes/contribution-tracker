@@ -102,12 +102,10 @@ main > * { animation: rise var(--dur-slow) var(--ease) both; }
   display: flex; align-items: center; gap: 10px; flex: none;
   padding: 2px 8px 16px; font-size: 1.02rem; font-weight: 750; letter-spacing: -.01em;
 }
-.brand::before {
-  content: "CT"; flex: none;
-  display: grid; place-items: center; width: 36px; height: 36px;
-  border-radius: 10px; background: var(--accent); color: #fff;
-  font-size: .8rem; font-weight: 800; letter-spacing: .04em;
-  box-shadow: 0 4px 12px rgb(37 99 235 / 0.45);
+.brand-logo {
+  width: 36px; height: 36px; flex: none; display: block;
+  object-fit: contain; background: transparent;
+  filter: drop-shadow(0 3px 6px rgb(0 0 0 / 0.35));
 }
 
 .side small {
