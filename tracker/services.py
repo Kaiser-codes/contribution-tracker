@@ -14,6 +14,7 @@ STATUSES = ["pending", "in_progress", "completed", "needs_revision"]
 PROJECT_STATUSES = ["active", "planned", "completed", "archived"]
 TASK_STATUSES = ["todo", "in_progress", "done", "cancelled"]
 MEMBER_STATUSES = ["active", "inactive", "removed"]
+EFFORT_UNITS = ["hours", "points", "peso"]
 LABELS = {
     "todo": "To do", "in_progress": "In progress", "done": "Done", "cancelled": "Cancelled",
     "planned": "Planned", "active": "Active", "completed": "Completed", "archived": "Archived",
@@ -21,6 +22,7 @@ LABELS = {
     "removed": "Removed", "rejected": "Rejected", "approved": "Approved",
     "not_required": "Not required", "deactivated": "Deactivated",
     "admin_manual": "Recorded by admin", "user_submission": "Submitted by contributor",
+    "peso": "Peso", "points": "Points", "hours": "Hours",
 }
 
 
@@ -121,7 +123,7 @@ def contribution_values(form, project_id):
     effort = unit = None
     if (form.get("effort_value") or "").strip():
         effort = number(form.get("effort_value"), "Effort")
-        unit = choice(form, "effort_unit", ["hours", "points"], "effort unit")
+        unit = choice(form, "effort_unit", EFFORT_UNITS, "effort unit")
     evidence = text(form, "evidence", "Evidence link or reference", maximum=500)
     return dict(title=title, task_id=task_id, effort_value=effort, effort_unit=unit,
                 evidence=evidence,

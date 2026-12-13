@@ -25,6 +25,10 @@
     {% else %}
     <form method="post" action="{{ url_for('admin.review', entry_id=c.id) }}" class="actions queue-actions">{% include 'csrf.html' %}
       <span class="review-label">Review submission</span>
+      <div class="effort-adjust">
+        <label>Effort<input type="number" name="effort_value" min="0" step="any" placeholder="Not set" value="{{ c.effort_value if c.effort_value is not none else '' }}"></label>
+        <label>Unit<select name="effort_unit"><option value="hours" {% if c.effort_unit == 'hours' %}selected{% endif %}>hours</option><option value="points" {% if c.effort_unit == 'points' %}selected{% endif %}>points</option><option value="peso" {% if c.effort_unit == 'peso' %}selected{% endif %}>peso</option></select></label>
+      </div>
       <button class="primary" name="decision" value="approve_complete">Approve as completed</button>
       <button name="decision" value="approve">Approve, still in progress</button>
       <button name="decision" value="revise">Ask for revision</button>

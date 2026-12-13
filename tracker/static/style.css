@@ -726,6 +726,12 @@ progress.mini-progress { height: 7px; margin-top: 10px; }
 .queue-actions button { width: 100%; min-height: 42px; padding: 8px 10px; line-height: 1.3; text-align: center; }
 .queue-actions .muted { align-self: center; text-align: center; }
 .review-label { color: var(--muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+/* Admins can set the deserved effort (hours / points / peso) while
+   reviewing, instead of accepting the submitted value as-is. */
+.effort-adjust { display: flex; gap: 8px; width: 100%; }
+.effort-adjust label { flex: 1 1 auto; min-width: 0; }
+.effort-adjust label:last-child { flex: 0 0 92px; }
+.effort-adjust input, .effort-adjust select { height: 40px; }
 
 @media (max-width: 1100px) {
   .dash-main { grid-template-columns: 1fr; }
@@ -742,6 +748,7 @@ progress.mini-progress { height: 7px; margin-top: 10px; }
     padding: 14px 0 2px; margin-top: 4px;
   }
   .queue-actions .review-label { flex-basis: 100%; }
+  .queue-actions .effort-adjust { flex-basis: 100%; }
   .queue-actions button { flex: 1 1 150px; width: auto; min-height: 48px; }
   .review-row { align-items: flex-start; }
   .project-row { grid-template-columns: minmax(0, 1fr) auto; }

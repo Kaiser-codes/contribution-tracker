@@ -665,6 +665,34 @@ def test_pinned_or_wildcard_lan_host_is_trusted(tmp_path, monkeypatch):
     assert "10.11.12.13" not in plain.config["TRUSTED_HOSTS"]
 
 
+def test_peso_effort_unit_and_admin_review_adjustment(app, admin):
+    a = new_project(admin, "Alpha")
+    sam, sam_id = register(app, admin, "sam")
+    member = add_member(app, admin, a, source=f"user:{sam_id}")
+    # Effort can be logged in hours as before, or in peso.
+    post(sam, "/me/submit", {**entry_data(member, "Hour work"), "project_id": a,
+                             "effort_value": "2", "effort_unit": "hours"})
+    post(sam, "/me/submit", {**entry_data(member, "Paid work"), "project_id": a,
+                             "effort_value": "999", "effort_unit": "peso"})
+    entries = rows(app, "SELECT id, effort_value, effort_unit FROM contributions ORDER BY id")
+    assert entries[1][1:] == (999.0, "peso")
+    # The review form shows the submitted effort for the admin to adjust.
+    assert ">peso</option>" in admin.get("/admin/pending").get_data(as_text=True)
+    # Admin corrects it to the amount the work deserved while approving.
+    post(admin, f"/admin/pending/{entries[1][0]}", {"decision": "approve_complete",
+                                                    "effort_value": "500", "effort_unit": "peso"})
+    assert rows(app, """SELECT effort_value, effort_unit, review_status, is_completed
+        FROM contributions WHERE id = ?""", entries[1][0])[0] == (500.0, "peso", "approved", 1)
+    assert "500 peso" in admin.get(f"/admin/projects/{a}/contributions").get_data(as_text=True)
+    # Peso is neither hours nor points: dashboards still compute fine.
+    assert admin.get("/admin/").status_code == 200
+    # Clearing the effort at review removes it.
+    post(admin, f"/admin/pending/{entries[0][0]}", {"decision": "approve",
+                                                    "effort_value": "", "effort_unit": "hours"})
+    assert rows(app, "SELECT effort_value, effort_unit FROM contributions WHERE id = ?",
+                entries[0][0])[0] == (None, None)
+
+
 def test_review_from_contributions_and_notification_bell(app, admin):
     a = new_project(admin, "Alpha")
     sam, sam_id = register(app, admin, "sam")

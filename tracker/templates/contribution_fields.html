@@ -4,7 +4,8 @@
 <label>Category<select name="category">{% for c in CATEGORIES %}<option {% if entry and entry.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
 <label>Linked task (optional)<select name="task_id"><option value="">None</option>{% for t in task_list %}<option value="{{ t.id }}" {% if (entry and entry.task_id == t.id) or (selected_task and selected_task.id == t.id) %}selected{% endif %}>{{ t.title }}</option>{% endfor %}</select></label>
 <div class="row">
-  <label>Effort (optional)<input type="number" name="effort_value" min="0" step="any" value="{{ entry.effort_value if entry and entry.effort_value is not none }}"></label>
-  <label>Unit<select name="effort_unit"><option value="hours">hours</option><option value="points" {% if entry and entry.effort_unit == 'points' %}selected{% endif %}>points</option></select></label>
+  <label>Effort (optional)<input type="number" name="effort_value" min="0" step="any" value="{{ entry.effort_value if entry and entry.effort_value is not none }}">
+    <small class="field-hint">What this work took or deserves: hours spent, points earned, or payment in peso. An admin may adjust this to match the work actually done.</small></label>
+  <label>Unit<select name="effort_unit"><option value="hours">hours</option><option value="points" {% if entry and entry.effort_unit == 'points' %}selected{% endif %}>points</option><option value="peso" {% if entry and entry.effort_unit == 'peso' %}selected{% endif %}>peso</option></select></label>
 </div>
 <label>Evidence link or reference (optional)<input name="evidence" maxlength="500" value="{{ entry.evidence if entry }}"></label>

@@ -529,6 +529,11 @@ def review(entry_id):
                              "revise": ("pending", "needs_revision"),
                              "reject": ("rejected", "needs_revision")}[decision]
     fields = dict(review_status=review_status, **services.status_fields(status))
+    if "effort_value" in request.form:   # admin set the deserved effort while reviewing
+        raw = (request.form.get("effort_value") or "").strip()
+        fields["effort_value"] = services.number(raw, "Effort") if raw else None
+        fields["effort_unit"] = (services.choice(request.form, "effort_unit", services.EFFORT_UNITS,
+                                                 "effort unit") if raw else None)
     db.update("contributions", entry_id, **fields, updated_at=db.now())
     services.log("submission_reviewed", "contribution", entry_id,
                  f"Submission {decision.replace('_', ' and ')}: {entry['title']}", entry["project_id"],

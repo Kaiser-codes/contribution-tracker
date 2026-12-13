@@ -82,14 +82,14 @@ def summary(filters):
         by_category[row["category"]] = by_category.get(row["category"], 0) + 1
         person = people.setdefault(row["person_id"], {
             "id": row["person_id"], "name": row["contributor_name"], "entries": 0, "completed": 0,
-            "in_progress": 0, "points": 0.0, "hours": 0.0, "tasks_done": 0,
+            "in_progress": 0, "points": 0.0, "hours": 0.0, "peso": 0.0, "tasks_done": 0,
             "categories": set(), "last_activity": row["performed_at"]})
         person["entries"] += 1
         person["in_progress"] += row["status"] == "in_progress"
         if counted:
             person["completed"] += 1
             person["categories"].add(row["category"])
-            if row["effort_value"]:
+            if row["effort_value"] and row["effort_unit"] in person:
                 person[row["effort_unit"]] += row["effort_value"]
             month = row["performed_at"][:7]
             by_month[month] = by_month.get(month, 0) + 1
@@ -129,7 +129,7 @@ def _add_task_counts(people, filters):
     for row in rows:
         person = people.setdefault(row["id"], {
             "id": row["id"], "name": row["full_name"], "entries": 0, "completed": 0, "in_progress": 0,
-            "points": 0.0, "hours": 0.0, "tasks_done": 0, "categories": set(),
+            "points": 0.0, "hours": 0.0, "peso": 0.0, "tasks_done": 0, "categories": set(),
             "last_activity": row["latest"] or date.today().isoformat()})
         person["tasks_done"] = row["n"]
 
