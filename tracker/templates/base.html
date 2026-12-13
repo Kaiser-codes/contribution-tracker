@@ -36,7 +36,7 @@
     {{ link('member.submit', 'Submit contribution', 'create') }}
   {% endif %}
     {{ link('auth.profile', 'Profile', 'profile') }}
-    <form method="post" action="{{ url_for('auth.logout') }}">{% include 'csrf.html' %}<button class="linkish" title="Sign out">{{ icon('logout') }}<span class="nav-label">Sign out</span></button></form>
+    <form method="post" action="{{ url_for('auth.logout') }}" data-confirm="Are you sure you want to sign out?">{% include 'csrf.html' %}<button class="linkish" title="Sign out">{{ icon('logout') }}<span class="nav-label">Sign out</span></button></form>
   </div>
   <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="sidebar" aria-label="Collapse sidebar" title="Collapse sidebar">
     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>

@@ -1,26 +1,63 @@
 {% extends 'base.html' %}{% import 'macros.html' as ui with context %}
 {% block content %}<h1>Users</h1>
-{% for u in users %}
+
+<form class="filters" method="get">
+  <label>Search<input name="q" value="{{ q }}" placeholder="Name, username, or email"></label>
+  <label>View
+    <select name="kind">
+      <option value="all" {% if kind == 'all' %}selected{% endif %}>All people ({{ counts.all }})</option>
+      <option value="registered" {% if kind == 'registered' %}selected{% endif %}>Registered members ({{ counts.registered }})</option>
+      <option value="no-account" {% if kind == 'no-account' %}selected{% endif %}>Contributors without an account ({{ counts['no-account'] }})</option>
+      <option value="admins" {% if kind == 'admins' %}selected{% endif %}>Administrators ({{ counts.admins }})</option>
+    </select>
+  </label>
+  <button>Filter</button> <a href="{{ url_for('admin.users') }}">Clear</a>
+</form>
+
+{% for p in people %}
+{% if p.kind == 'no-account' %}
 <article class="card">
-  <h2>{{ u.full_name }} <small class="muted">#{{ u.id }} · {{ u.username }} {{ u.email or '' }}</small></h2>
-  <p>{{ u.role|capitalize }} {{ ui.badge(u.account_status) }} <span class="muted">· {{ u.projects }} active project(s) · last sign-in {{ u.last_login_at or 'never' }}{% if u.linked_name %} · contributor record: {{ u.linked_name }}{% endif %}</span></p>
-  {% if u.role != 'admin' %}
-  {% set action = url_for('admin.user_action', user_id=u.id) %}
-  <div class="actions">
+  <h2>{{ p.full_name }} <small class="muted">Contributor #{{ p.id }}{% if p.username %} · {{ p.username }}{% endif %}{% if p.email %} · {{ p.email }}{% endif %}</small></h2>
+  <p><span class="badge">No account</span> <span class="muted">· {{ p.projects }} active project(s) · {{ p.contributions }} contribution(s){% if p.invite_code %} · invite code issued{% endif %}</span></p>
+  {% if p.memberships %}
+  <p class="muted">Has project history — link this contributor to a registered account, or remove them from their projects, instead of deleting.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('admin.contributor_delete', contributor_id=p.id) }}" data-confirm="Delete this contributor? They have no project history. This cannot be undone.">{% include 'csrf.html' %}
+    <button class="danger">Delete contributor</button>
+  </form>
+  {% endif %}
+</article>
+{% else %}
+<article class="card">
+  <h2>{{ p.full_name }} <small class="muted">User #{{ p.id }} · {{ p.username }} {{ p.email or '' }}</small></h2>
+  <p>{{ p.role|capitalize }} {{ ui.badge(p.account_status) }} <span class="muted">· {{ p.projects }} active project(s) · {{ p.contributions }} contribution(s) · last sign-in {{ p.last_login_at or 'never' }}{% if p.linked_name %} · contributor record: {{ p.linked_name }}{% endif %}</span></p>
+  {% if p.role != 'admin' %}
+  {% set action = url_for('admin.user_action', user_id=p.id) %}
+  <div class="row">
     <form method="post" action="{{ action }}">{% include 'csrf.html' %}
-      {% if u.account_status != 'active' %}<button name="action" value="approve" class="primary">{{ 'Approve' if u.account_status == 'pending' else 'Reactivate' }}</button>{% endif %}
-      {% if u.account_status == 'pending' %}<button name="action" value="reject">Reject</button>{% endif %}
-      {% if u.account_status == 'active' %}<button name="action" value="deactivate" class="danger">Deactivate</button>{% endif %}
+      {% if p.account_status != 'active' %}<button name="action" value="approve" class="primary">{{ 'Approve' if p.account_status == 'pending' else 'Reactivate' }}</button>{% endif %}
+      {% if p.account_status == 'pending' %}<button name="action" value="reject">Reject</button>{% endif %}
+      {% if p.account_status == 'active' %}<button name="action" value="deactivate" class="danger">Deactivate</button>{% endif %}
     </form>
+    {% if p.account_status == 'active' %}
+    <form method="post" action="{{ action }}" data-confirm="Make {{ p.full_name }} an administrator? They will have full admin access to projects, users, settings, and backups.">{% include 'csrf.html' %}
+      <button name="action" value="promote" class="primary">Make administrator</button>
+    </form>
+    {% else %}
+    <span class="muted">Approve this account before promoting it to administrator.</span>
+    {% endif %}
   </div>
   <details><summary>Link, assign or reset password</summary>
-    {% if not u.linked_name and unlinked %}<form method="post" action="{{ action }}" class="filters" data-confirm="Link this account? They will see that contributor's history.">{% include 'csrf.html' %}<input type="hidden" name="action" value="link">
+    {% if not p.linked_name and unlinked %}<form method="post" action="{{ action }}" class="filters" data-confirm="Link this account? They will see that contributor's history.">{% include 'csrf.html' %}<input type="hidden" name="action" value="link">
       <label>Existing contributor<select name="contributor_id">{% for c in unlinked %}<option value="{{ c.id }}">{{ c.full_name }} (#{{ c.id }})</option>{% endfor %}</select></label><button>Link</button></form>{% endif %}
-    {% if u.account_status == 'active' %}<form method="post" action="{{ action }}" class="filters">{% include 'csrf.html' %}<input type="hidden" name="action" value="assign">
-      <label>Project<select name="project_id">{% for p in projects if p.status != 'archived' %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label><button>Assign</button></form>{% endif %}
+    {% if p.account_status == 'active' %}<form method="post" action="{{ action }}" class="filters">{% include 'csrf.html' %}<input type="hidden" name="action" value="assign">
+      <label>Project<select name="project_id">{% for pr in projects if pr.status != 'archived' %}<option value="{{ pr.id }}">{{ pr.name }}</option>{% endfor %}</select></label><button>Assign</button></form>{% endif %}
     <form method="post" action="{{ action }}" class="filters">{% include 'csrf.html' %}<input type="hidden" name="action" value="reset">
       <label>Temporary password<input type="password" name="password" minlength="10" required autocomplete="new-password"></label><button>Set password</button></form>
   </details>{% endif %}
 </article>
+{% endif %}
+{% else %}
+<p class="empty">No people match this filter.</p>
 {% endfor %}
 {% endblock %}

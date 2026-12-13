@@ -475,13 +475,81 @@ def review(entry_id):
 # ---------- users ----------
 @bp.route("/users")
 def users():
-    rows = db.query("""SELECT u.*, c.full_name AS linked_name,
+    """Everyone in one list: registered accounts and contributors without an account.
+
+    The ?kind= dropdown picks a slice (all / registered / no-account / admins);
+    ?q= searches name, username, and email within that slice.
+    """
+    kind = request.args.get("kind", "all")
+    if kind not in ("all", "registered", "no-account", "admins"):
+        kind = "all"
+    q = request.args.get("q", "").strip().lower()
+
+    def matches(row):
+        return not q or q in " ".join(str(row[k] or "") for k in ("full_name", "username", "email")).lower()
+
+    accounts = db.query("""SELECT u.*, c.full_name AS linked_name,
           (SELECT COUNT(*) FROM project_members m WHERE m.contributor_id = c.id
-             AND m.membership_status = 'active') AS projects
-        FROM users u LEFT JOIN contributors c ON c.user_id = u.id
-        ORDER BY u.account_status != 'pending', u.full_name COLLATE NOCASE""")
+             AND m.membership_status = 'active') AS projects,
+          (SELECT COUNT(*) FROM contributions co JOIN project_members m2 ON co.member_id = m2.id
+             WHERE m2.contributor_id = c.id AND co.deleted_at IS NULL) AS contributions
+        FROM users u LEFT JOIN contributors c ON c.user_id = u.id""")
+    manual = db.query("""SELECT c.*,
+          (SELECT COUNT(*) FROM project_members m WHERE m.contributor_id = c.id) AS memberships,
+          (SELECT COUNT(*) FROM project_members m WHERE m.contributor_id = c.id
+             AND m.membership_status = 'active') AS projects,
+          (SELECT COUNT(*) FROM contributions co JOIN project_members m2 ON co.member_id = m2.id
+             WHERE m2.contributor_id = c.id AND co.deleted_at IS NULL) AS contributions
+        FROM contributors c WHERE c.user_id IS NULL""")
+
+    people, counts = [], {"all": 0, "registered": 0, "no-account": 0, "admins": 0}
+    for row in accounts:
+        if not matches(row):
+            continue
+        category = "admins" if row["role"] == "admin" else "registered"
+        counts["all"] += 1
+        counts[category] += 1
+        if kind in ("all", category):
+            people.append({**dict(row), "kind": category})
+    for row in manual:
+        if not matches(row):
+            continue
+        counts["all"] += 1
+        counts["no-account"] += 1
+        if kind in ("all", "no-account"):
+            people.append({**dict(row), "kind": "no-account", "linked_name": None,
+                           "account_status": None, "last_login_at": None})
+    people.sort(key=lambda p: (p.get("account_status") != "pending", (p["full_name"] or "").lower()))
     unlinked = db.query("SELECT id, full_name, email FROM contributors WHERE user_id IS NULL ORDER BY full_name")
-    return render_template("users.html", users=rows, unlinked=unlinked, projects=project_choices())
+    return render_template("users.html", people=people, counts=counts, kind=kind, q=q,
+                           unlinked=unlinked, projects=project_choices())
+
+
+@bp.post("/contributors/<int:contributor_id>/delete")
+def contributor_delete(contributor_id):
+    """Delete a contributor with no account — only when they have no project history.
+
+    Anyone with memberships/contributions must be linked to an account or removed
+    from their projects instead, so history is never cascade-deleted.
+    """
+    person = db.one("SELECT * FROM contributors WHERE id = ?", (contributor_id,))
+    if not person:
+        abort(404)
+    if person["user_id"] is not None:
+        raise Invalid("This contributor has a registered account. Deactivate the account instead.")
+    memberships = db.one("SELECT COUNT(*) AS n FROM project_members WHERE contributor_id = ?",
+                         (contributor_id,))["n"]
+    contributions = db.one("""SELECT COUNT(*) AS n FROM contributions co
+        JOIN project_members m ON co.member_id = m.id
+        WHERE m.contributor_id = ? AND co.deleted_at IS NULL""", (contributor_id,))["n"]
+    if memberships or contributions:
+        raise Invalid(f"Cannot delete {person['full_name']}: they have {memberships} membership(s) and "
+                      f"{contributions} contribution(s). Link them to an account, or remove them from "
+                      "their projects instead — history is kept.")
+    services.log("contributor_deleted", "contributor", contributor_id,
+                 f"Deleted contributor without an account: {person['full_name']} (#{contributor_id})")
+    db.get_db().execute("DELETE FROM contributors WHERE id = ? AND user_id IS NULL", (contributor_id,))
+    return done("Contributor deleted.", "admin.users", kind="no-account")
 
 
 @bp.post("/users/<int:user_id>")
@@ -492,8 +560,12 @@ def user_action(user_id):
     if user["role"] == "admin":
         raise Invalid("Administrator accounts are managed from Profile or manage.py.")
     action = services.choice(request.form, "action",
-                             ["approve", "reject", "deactivate", "link", "assign", "reset"], "action")
-    if action in ("approve", "reject", "deactivate"):
+                             ["approve", "reject", "deactivate", "link", "assign", "reset", "promote"], "action")
+    if action == "promote":
+        if user["account_status"] != "active":
+            raise Invalid("Approve the account first, then it can become an administrator.")
+        db.update("users", user_id, role="admin", updated_at=db.now())
+    elif action in ("approve", "reject", "deactivate"):
         status = {"approve": "active", "reject": "rejected", "deactivate": "deactivated"}[action]
         db.update("users", user_id, account_status=status, updated_at=db.now())
     elif action == "link":
@@ -513,7 +585,7 @@ def user_action(user_id):
     else:
         auth.set_password(user, request.form.get("password", ""))
     services.log(f"user_{action}", "user", user_id, f"{user['full_name']}: {action}")
-    return done("User updated.", "admin.users")
+    return done("User updated.", "admin.users", **({"kind": "admins"} if action == "promote" else {}))
 
 
 # ---------- activity, settings, reports, backup ----------

@@ -164,7 +164,8 @@ def test_regular_user_blocked_from_every_admin_route(app, admin):
             continue
         url = (rule.rule.replace("<int:project_id>", str(a)).replace("<kind>", "summary")
                .replace("<int:member_id>", "1").replace("<int:task_id>", "1")
-               .replace("<int:entry_id>", "1").replace("<int:user_id>", "1"))
+               .replace("<int:entry_id>", "1").replace("<int:user_id>", "1")
+               .replace("<int:contributor_id>", "1"))
         for method in rule.methods & {"GET", "POST"}:
             response = client.get(url) if method == "GET" else post(client, url)
             assert response.status_code == 403, (method, url)
@@ -326,3 +327,45 @@ def test_command_line_demo_add_and_remove(app, admin, tmp_path):
     subprocess.run([sys.executable, manage, "restore", copy], env=env, input="RESTORE\n",
                    check=True, capture_output=True, text=True)
     assert rows(app, "SELECT name FROM projects") == [("Real",)]
+
+
+def test_users_filter_promote_and_safe_delete(app, admin):
+    a = new_project(admin, "Alpha")
+    member = add_member(app, admin, a, full_name="History Person")
+    person = rows(app, "SELECT contributor_id FROM project_members WHERE id = ?", member)[0][0]
+    sam, sam_id = register(app, admin, username="sam")
+    _pat, pat_id = register(app, admin, username="pat", approve=False)
+    connection = sqlite3.connect(app.config["DATABASE"])
+    spare = connection.execute(
+        "INSERT INTO contributors (full_name, created_at, updated_at) VALUES (?, ?, ?)",
+        ("Spare Person", "2026-12-01 00:00:00", "2026-12-01 00:00:00")).lastrowid
+    connection.commit()
+    connection.close()
+
+    def users_page(query=""):
+        return admin.get(f"/admin/users{query}").get_data(as_text=True)
+
+    page = users_page()
+    assert "Admin" in page and "Sam" in page and "History Person" in page and "Spare Person" in page
+    assert "sam" not in users_page("?kind=admins") and "History Person" in users_page("?kind=no-account")
+    assert "<h2>History Person <small" not in users_page("?kind=registered") and "Sam" in users_page("?kind=registered")
+    assert "Spare Person" in users_page("?q=spare") and "Spare Person" not in users_page("?q=spare&kind=admins")
+
+    # Sign-out asks first (markup hook for the shared confirm handler).
+    assert 'data-confirm="Are you sure you want to sign out?"' in page
+
+    # Only an admin can promote, and only an active account can be promoted.
+    assert post(sam, f"/admin/users/{sam_id}", {"action": "promote"}).status_code == 403
+    post(admin, f"/admin/users/{pat_id}", {"action": "promote"})
+    assert rows(app, "SELECT role, account_status FROM users WHERE id = ?", pat_id) == [("contributor", "pending")]
+    post(admin, f"/admin/users/{sam_id}", {"action": "promote"})
+    assert rows(app, "SELECT role FROM users WHERE id = ?", sam_id) == [("admin",)]
+    assert sam.get("/admin/users").status_code == 200     # promoted user is admin immediately
+
+    # Deleting a no-account contributor: refused with history, allowed without any.
+    post(admin, f"/admin/contributors/{person}/delete")
+    assert rows(app, "SELECT id FROM contributors WHERE id = ?", person) == [(person,)]
+    post(admin, f"/admin/contributors/{spare}/delete")
+    assert rows(app, "SELECT id FROM contributors WHERE id = ?", spare) == []
+    assert rows(app, "SELECT summary FROM activity_logs WHERE action = 'contributor_deleted'") == [
+        (f"Deleted contributor without an account: Spare Person (#{spare})",)]
