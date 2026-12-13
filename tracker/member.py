@@ -65,6 +65,7 @@ def project(project_id):
     membership = membership_or_404(project_id)
     tasks = db.query("""SELECT t.*, EXISTS(SELECT 1 FROM task_assignees a WHERE a.task_id = t.id
           AND a.member_id = ?) AS mine FROM tasks t WHERE t.project_id = ? AND t.visible_to_members = 1
+          AND t.status != 'cancelled'
         ORDER BY t.status IN ('done','cancelled'), t.due_date, t.id""", (membership["member_id"], project_id))
     return render_template("me_project.html", project=membership, tasks=tasks,
                            progress=stats.project_progress(project_id),
@@ -105,8 +106,12 @@ def submit(entry_id=None):
         if not membership:
             raise Invalid("Choose a project.")
         values = services.contribution_values(request.form, chosen)
-        if values["task_id"] and not db.one("SELECT 1 FROM tasks WHERE id = ? AND visible_to_members = 1",
-                                            (values["task_id"],)):
+        # Removed tasks cannot be newly linked; editing your own pending
+        # submission may keep the task it was already linked to.
+        keep_task = entry["task_id"] if entry else -1
+        if values["task_id"] and not db.one("""SELECT 1 FROM tasks WHERE id = ? AND visible_to_members = 1
+                                              AND (status != 'cancelled' OR id = ?)""",
+                                            (values["task_id"], keep_task)):
             raise Invalid("Choose a valid task.")
         if entry:
             db.update("contributions", entry["id"], **values, **services.status_fields("pending"),
@@ -125,8 +130,9 @@ def submit(entry_id=None):
         db.get_db().commit()
         flash("Sent for review.", "success")
         return redirect(url_for("member.contributions"))
-    task_list = db.query("SELECT id, title FROM tasks WHERE project_id = ? AND visible_to_members = 1",
-                         (chosen,)) if membership else []
+    task_list = db.query("""SELECT id, title FROM tasks WHERE project_id = ? AND visible_to_members = 1
+        AND (status != 'cancelled' OR id = ?) ORDER BY title""",
+                         (chosen, entry["task_id"] if entry and entry["task_id"] else -1)) if membership else []
     # Arriving from an assigned task on the project page preselects it (and
     # prefills the title). A task from another project, or one members
     # cannot see, is simply ignored — the form still opens unlinked.
@@ -135,7 +141,7 @@ def submit(entry_id=None):
         task_id = request.args.get("task_id", type=int)
         if task_id:
             selected_task = db.one("""SELECT id, title FROM tasks WHERE id = ? AND project_id = ?
-                AND visible_to_members = 1""", (task_id, chosen))
+                AND visible_to_members = 1 AND status != 'cancelled'""", (task_id, chosen))
     return render_template("submit.html", open_projects=open_projects, project=membership, entry=entry,
                            task_list=task_list, selected_task=selected_task,
                            today=date.today().isoformat())

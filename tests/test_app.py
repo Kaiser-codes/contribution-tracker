@@ -583,6 +583,51 @@ def test_admin_can_remove_contributor_from_project(app, admin):
     assert rows(app, "SELECT membership_status FROM project_members WHERE id = ?", member_b)[0][0] == "active"
 
 
+def test_admin_can_remove_task_done_or_open(app, admin):
+    a = new_project(admin, "Alpha")
+    sam, sam_id = register(app, admin, "sam")
+    member = add_member(app, admin, a, source=f"user:{sam_id}")
+
+    def make_task(title, status):
+        post(admin, f"/admin/projects/{a}/tasks",
+             {"title": title, "status": status, "visible_to_members": "1",
+              "assignees": str(member), "due_date": "2026-12-20"})
+        return rows(app, "SELECT MAX(id) FROM tasks")[0][0]
+
+    open_task = make_task("Open packing task", "todo")
+    done_task = make_task("Finished packing task", "done")
+    entry = add_entry(app, admin, a, member, "Packed boxes", task_id=str(done_task),
+                      status="completed", is_completed="1")
+    # Only admins may remove: a contributor gets a 403 and nothing changes.
+    assert sam.post(f"/admin/projects/{a}/tasks/{open_task}/remove",
+                    data={"csrf_token": token(sam)}).status_code == 403
+    assert rows(app, "SELECT status FROM tasks WHERE id = ?", open_task)[0][0] == "todo"
+    # An open task can be removed; it leaves the admin and member lists on refresh.
+    post(admin, f"/admin/projects/{a}/tasks/{open_task}/remove")
+    assert rows(app, "SELECT status FROM tasks WHERE id = ?", open_task)[0][0] == "cancelled"
+    assert "Open packing task" not in admin.get(f"/admin/projects/{a}/tasks").get_data(as_text=True)
+    assert "Open packing task" in admin.get(f"/admin/projects/{a}/tasks?show=cancelled").get_data(as_text=True)
+    assert "Open packing task" not in sam.get(f"/me/projects/{a}").get_data(as_text=True)
+    # A done task can be removed too, without touching its linked contribution.
+    post(admin, f"/admin/projects/{a}/tasks/{done_task}/remove")
+    assert rows(app, "SELECT status, completed_at FROM tasks WHERE id = ?", done_task)[0] == ("cancelled", None)
+    assert rows(app, "SELECT task_id FROM contributions WHERE id = ?", entry)[0][0] == done_task
+    # Removing again is reported, not silently repeated.
+    post(admin, f"/admin/projects/{a}/tasks/{done_task}/remove",
+         headers={"Referer": f"/admin/projects/{a}/tasks?show=cancelled"})
+    assert "already been removed" in admin.get(
+        f"/admin/projects/{a}/tasks?show=cancelled").get_data(as_text=True)
+    # An archived project cannot be changed.
+    b = new_project(admin, "Beta")
+    post(admin, f"/admin/projects/{b}/tasks",
+         {"title": "Frozen task", "status": "todo", "visible_to_members": "1"})
+    frozen = rows(app, "SELECT MAX(id) FROM tasks")[0][0]
+    post(admin, f"/admin/projects/{b}/status", {"status": "archived"})
+    post(admin, f"/admin/projects/{b}/tasks/{frozen}/remove",
+         headers={"Referer": f"/admin/projects/{b}/tasks"})
+    assert rows(app, "SELECT status FROM tasks WHERE id = ?", frozen)[0][0] == "todo"
+
+
 def test_review_from_contributions_and_notification_bell(app, admin):
     a = new_project(admin, "Alpha")
     sam, sam_id = register(app, admin, "sam")

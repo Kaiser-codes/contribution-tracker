@@ -3,4 +3,10 @@
 <form method="post" class="card stack narrow">{% include 'csrf.html' %}<h2>Edit task</h2>
   {% include 'task_fields.html' %}
   {% if project.status != 'archived' %}<button class="primary">Save task</button>{% endif %}</form>
+{% if task.status != 'cancelled' and project.status != 'archived' %}
+<section class="card narrow danger-zone"><h3>Remove task</h3>
+  <p class="muted">Takes this task off the project list and out of members' view, and it stops counting toward progress — whether it is done or still open. Contributions already linked to it stay in the history. You can reinstate it any time by setting its status back above.</p>
+  <form method="post" action="{{ url_for('admin.task_remove', project_id=project.id, task_id=task.id) }}" data-confirm="Remove this task? It will disappear from this list and from members' view, and stop counting toward progress. Contributions already linked to it stay in the history." data-confirm-title="Remove task?" data-confirm-label="Remove">{% include 'csrf.html' %}<button class="danger">Remove task</button></form>
+</section>
+{% endif %}
 {% endblock %}

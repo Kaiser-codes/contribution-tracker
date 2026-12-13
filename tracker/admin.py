@@ -326,13 +326,20 @@ def tasks(project_id):
         services.log("task_created", "task", task_id, f"Task created: {values['title']}", project_id)
         services.touch_project(project_id)
         return done("Task added.", "admin.tasks", project_id=project_id)
+    # Removed (cancelled) tasks drop off the list on refresh;
+    # ?show=cancelled brings them back so an admin can reinstate one.
+    show_cancelled = request.args.get("show") == "cancelled"
+    cancelled_count = db.one("""SELECT COUNT(*) AS n FROM tasks
+        WHERE project_id = ? AND status = 'cancelled'""", (project_id,))["n"]
     rows = db.query("""SELECT t.*, (SELECT GROUP_CONCAT(pe.full_name, ', ') FROM task_assignees a
           JOIN project_members m ON m.id = a.member_id JOIN contributors pe ON pe.id = m.contributor_id
           WHERE a.task_id = t.id) AS assignees
-        FROM tasks t WHERE t.project_id = ? ORDER BY t.status IN ('done','cancelled'), t.due_date, t.id""",
-                    (project_id,))
+        FROM tasks t WHERE t.project_id = ? AND (? OR t.status != 'cancelled')
+        ORDER BY t.status IN ('done','cancelled'), t.due_date, t.id""",
+                    (project_id, 1 if show_cancelled else 0))
     return render_template("tasks.html", project=project_record, tab="tasks", tasks=rows,
-                           members=assignable(project_id))
+                           members=assignable(project_id),
+                           show_cancelled=show_cancelled, cancelled_count=cancelled_count)
 
 
 def set_task_status(task, status):
@@ -363,10 +370,33 @@ def task_edit(project_id, task_id):
                            current=current, members=assignable(project_id, current))
 
 
+@bp.post("/projects/<int:project_id>/tasks/<int:task_id>/remove")
+def task_remove(project_id, task_id):
+    """Remove a task (admins only): works whether it is done or still open.
+
+    The task is cancelled, so it leaves the admin and member lists and
+    stops counting toward progress. Contributions already linked to it
+    and its assignees stay untouched, and an admin can reinstate it by
+    setting its status back on the edit page.
+    """
+    services.project_or_404(project_id, writable=True)
+    task = services.row_in_project("tasks", task_id, project_id)
+    if task["status"] == "cancelled":
+        raise Invalid("This task has already been removed.")
+    db.update("tasks", task_id, status="cancelled", completed_at=None, updated_at=db.now())
+    services.log("task_removed", "task", task_id, f"Task removed: {task['title']}", project_id,
+                 {"status": [task["status"], "cancelled"]})
+    services.touch_project(project_id)
+    return done("Task removed. Contributions linked to it stay in the history.",
+                "admin.tasks", project_id=project_id)
+
+
 @bp.post("/projects/<int:project_id>/tasks/<int:task_id>/toggle")
 def task_toggle(project_id, task_id):
     services.project_or_404(project_id, writable=True)
     task = services.row_in_project("tasks", task_id, project_id)
+    if task["status"] == "cancelled":
+        raise Invalid("This task has been removed. Reopen it on its edit page first.")
     set_task_status(task, "done" if request.form.get("completed") == "1" else "todo")
     db.get_db().commit()
     if request.headers.get("X-Requested-With") == "fetch":
@@ -417,7 +447,11 @@ def contribution_form(project_record, entry, history=()):
     return render_template(
         "contribution_form.html", project=project_record, tab="contributions", entry=entry, selected_task=None,
         members=assignable(project_id, [entry["member_id"]] if entry else []), history=history, today=date.today().isoformat(),
-        task_list=db.query("SELECT id, title FROM tasks WHERE project_id = ? ORDER BY title", (project_id,)))
+        # Removed tasks are not offered for new links, but an entry already
+        # linked to one keeps showing it (so editing does not silently unlink).
+        task_list=db.query("""SELECT id, title FROM tasks WHERE project_id = ?
+            AND (status != 'cancelled' OR id = ?) ORDER BY title""",
+                           (project_id, entry["task_id"] if entry and entry["task_id"] else -1)))
 
 
 @bp.route("/projects/<int:project_id>/contributions/<int:entry_id>", methods=["GET", "POST"])
