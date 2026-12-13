@@ -22,7 +22,7 @@
   {% if p.contributions %}
   <p class="muted">Has contribution history — link this contributor to a registered account, or remove them from their projects, instead of deleting.</p>
   {% else %}
-  <form method="post" action="{{ url_for('admin.contributor_delete', contributor_id=p.id) }}" data-confirm="Delete this contributor{% if p.memberships %} and remove them from their projects{% endif %}? They have no contributions. This cannot be undone.">{% include 'csrf.html' %}
+  <form method="post" action="{{ url_for('admin.contributor_delete', contributor_id=p.id) }}" data-confirm="Delete this contributor{% if p.memberships %} and remove them from their projects{% endif %}? They have no contributions. This cannot be undone." data-confirm-title="Delete contributor?" data-confirm-label="Delete">{% include 'csrf.html' %}
     <button class="danger">Delete contributor</button>
   </form>
   {% endif %}
@@ -40,7 +40,7 @@
       {% if p.account_status == 'active' %}<button name="action" value="deactivate" class="danger">Deactivate</button>{% endif %}
     </form>
     {% if p.account_status == 'active' %}
-    <form method="post" action="{{ action }}" data-confirm="Make {{ p.full_name }} an administrator? They will have full admin access to projects, users, settings, and backups.">{% include 'csrf.html' %}
+    <form method="post" action="{{ action }}" data-confirm="Make {{ p.full_name }} an administrator? They will have full admin access to projects, users, settings, and backups." data-confirm-title="Make administrator?" data-confirm-label="Make administrator">{% include 'csrf.html' %}
       <button name="action" value="promote" class="primary">Make administrator</button>
     </form>
     {% else %}
@@ -48,7 +48,7 @@
     {% endif %}
   </div>
   <details><summary>Link, assign or reset password</summary>
-    {% if not p.linked_name and unlinked %}<form method="post" action="{{ action }}" class="filters" data-confirm="Link this account? They will see that contributor's history.">{% include 'csrf.html' %}<input type="hidden" name="action" value="link">
+    {% if not p.linked_name and unlinked %}<form method="post" action="{{ action }}" class="filters" data-confirm="Link this account? They will see that contributor's history." data-confirm-title="Link account?" data-confirm-label="Link">{% include 'csrf.html' %}<input type="hidden" name="action" value="link">
       <label>Existing contributor<select name="contributor_id">{% for c in unlinked %}<option value="{{ c.id }}">{{ c.full_name }} (#{{ c.id }})</option>{% endfor %}</select></label><button>Link</button></form>{% endif %}
     {% if p.account_status == 'active' %}<form method="post" action="{{ action }}" class="filters">{% include 'csrf.html' %}<input type="hidden" name="action" value="assign">
       <label>Project<select name="project_id">{% for pr in projects if pr.status != 'archived' %}<option value="{{ pr.id }}">{{ pr.name }}</option>{% endfor %}</select></label><button>Assign</button></form>{% endif %}

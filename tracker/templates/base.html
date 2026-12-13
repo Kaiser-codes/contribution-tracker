@@ -36,7 +36,7 @@
     {{ link('member.submit', 'Submit contribution', 'create') }}
   {% endif %}
     {{ link('auth.profile', 'Profile', 'profile') }}
-    <form method="post" action="{{ url_for('auth.logout') }}" id="signout-form">{% include 'csrf.html' %}<button class="linkish" title="Sign out">{{ icon('logout') }}<span class="nav-label">Sign out</span></button></form>
+    <form method="post" action="{{ url_for('auth.logout') }}" id="signout-form" data-confirm="Are you sure you want to sign out of Contribution Tracker?" data-confirm-title="Sign out?" data-confirm-label="Sign out">{% include 'csrf.html' %}<button class="linkish" title="Sign out">{{ icon('logout') }}<span class="nav-label">Sign out</span></button></form>
   </div>
   <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="sidebar" aria-label="Collapse sidebar" title="Collapse sidebar">
     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>
@@ -52,13 +52,13 @@
   {% block content %}{% endblock %}
 </main>
 {% if g.user %}
-<div class="modal-overlay" id="signout-modal" hidden>
-  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="signout-title" aria-describedby="signout-desc">
-    <h2 id="signout-title">Sign out?</h2>
-    <p id="signout-desc" class="muted">Are you sure you want to sign out of Contribution Tracker?</p>
+<div class="modal-overlay" id="confirm-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+    <h2 id="confirm-title">Please confirm</h2>
+    <p id="confirm-desc" class="muted"></p>
     <div class="row modal-actions">
-      <button type="button" id="signout-cancel">Cancel</button>
-      <button type="button" id="signout-confirm" class="primary">Sign out</button>
+      <button type="button" id="confirm-cancel">Cancel</button>
+      <button type="button" id="confirm-ok" class="primary">Confirm</button>
     </div>
   </div>
 </div>

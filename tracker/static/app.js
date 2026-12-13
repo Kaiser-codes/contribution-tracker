@@ -33,8 +33,56 @@ document.querySelectorAll('input.toggle').forEach(box => box.addEventListener('c
   }
 }));
 
-document.querySelectorAll('form[data-confirm]').forEach(form =>
-  form.addEventListener('submit', event => { if (!confirm(form.dataset.confirm)) event.preventDefault(); }));
+// In-page confirmation modal for every form[data-confirm] (sign out, deletes,
+// promote, link, project lifecycle, …). Native browser prompts are not used.
+const confirmModal = document.getElementById('confirm-modal');
+if (confirmModal) {
+  const confirmTitle = document.getElementById('confirm-title');
+  const confirmDesc = document.getElementById('confirm-desc');
+  const confirmCancel = document.getElementById('confirm-cancel');
+  const confirmOk = document.getElementById('confirm-ok');
+  let pendingForm = null, pendingSubmitter = null;
+  const closeConfirm = () => {
+    confirmModal.hidden = true;
+    document.removeEventListener('keydown', onConfirmKey, true);
+    (pendingSubmitter || pendingForm?.querySelector('button'))?.focus();
+    pendingForm = pendingSubmitter = null;
+  };
+  const onConfirmKey = event => {
+    if (event.key === 'Escape') { event.preventDefault(); closeConfirm(); }
+    if (event.key === 'Tab') {
+      const focusables = [confirmCancel, confirmOk];
+      const index = focusables.indexOf(document.activeElement);
+      if (event.shiftKey && index <= 0) { event.preventDefault(); confirmOk.focus(); }
+      else if (!event.shiftKey && index === focusables.length - 1) { event.preventDefault(); confirmCancel.focus(); }
+    }
+  };
+  document.querySelectorAll('form[data-confirm]').forEach(form => {
+    form.addEventListener('submit', event => {
+      if (form.dataset.confirmed === '1') return;   // user already confirmed in the modal
+      event.preventDefault();
+      pendingForm = form;
+      pendingSubmitter = event.submitter || null;
+      confirmTitle.textContent = form.dataset.confirmTitle || 'Please confirm';
+      confirmDesc.textContent = form.dataset.confirm;
+      confirmOk.textContent = form.dataset.confirmLabel
+        || pendingSubmitter?.textContent.trim() || 'Confirm';
+      confirmModal.hidden = false;
+      document.addEventListener('keydown', onConfirmKey, true);
+      confirmCancel.focus();
+    });
+  });
+  confirmCancel.addEventListener('click', closeConfirm);
+  confirmOk.addEventListener('click', () => {
+    const form = pendingForm, submitter = pendingSubmitter;
+    if (!form) return;
+    confirmModal.hidden = true;
+    document.removeEventListener('keydown', onConfirmKey, true);
+    form.dataset.confirmed = '1';
+    form.requestSubmit(submitter || undefined);   // resubmits with the clicked button's value
+  });
+  confirmModal.addEventListener('click', event => { if (event.target === confirmModal) closeConfirm(); });
+}
 
 document.querySelectorAll('select.switcher').forEach(select =>
   select.addEventListener('change', () => { location.href = select.value; }));
@@ -73,41 +121,7 @@ document.querySelectorAll('table.sortable').forEach(table => {
   });
 });
 
-// Sign-out confirmation: in-page modal instead of the browser's native prompt.
-const signoutForm = document.getElementById('signout-form');
-const signoutModal = document.getElementById('signout-modal');
-if (signoutForm && signoutModal) {
-  const cancelBtn = document.getElementById('signout-cancel');
-  const confirmBtn = document.getElementById('signout-confirm');
-  const triggerBtn = signoutForm.querySelector('button');
-  const closeModal = () => {
-    signoutModal.hidden = true;
-    document.removeEventListener('keydown', onKeyDown, true);
-    triggerBtn?.focus();
-  };
-  const onKeyDown = event => {
-    if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
-    if (event.key === 'Tab') {
-      const focusables = [cancelBtn, confirmBtn];
-      const index = focusables.indexOf(document.activeElement);
-      if (event.shiftKey && index <= 0) { event.preventDefault(); confirmBtn.focus(); }
-      else if (!event.shiftKey && index === focusables.length - 1) { event.preventDefault(); cancelBtn.focus(); }
-    }
-  };
-  signoutForm.addEventListener('submit', event => {
-    event.preventDefault();
-    signoutModal.hidden = false;
-    document.addEventListener('keydown', onKeyDown, true);
-    cancelBtn.focus();
-  });
-  cancelBtn.addEventListener('click', closeModal);
-  confirmBtn.addEventListener('click', () => {
-    signoutModal.hidden = true;
-    document.removeEventListener('keydown', onKeyDown, true);
-    signoutForm.submit();   // native submit(): bypasses this handler, logs out for real
-  });
-  signoutModal.addEventListener('click', event => { if (event.target === signoutModal) closeModal(); });
-}
+// (Sign-out uses the generic in-page confirmation modal above.)
 
 // Sidebar collapse (presentation only; remembered locally, never sent to the server).
 // The initial state is applied pre-paint by sidebar-init.js (<html class>); here we

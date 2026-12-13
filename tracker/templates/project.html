@@ -11,7 +11,7 @@
                   'archived': [('active','Reopen')]} %}
   {% for target, text in moves[project.status] %}
     <form method="post" action="{{ url_for('admin.project_status', project_id=project.id) }}"
-      {% if target in ('archived','completed') or project.status in ('completed','archived') %}data-confirm="{{ text }} '{{ project.name }}'? No records are deleted."{% endif %}>
+      {% if target in ('archived','completed') or project.status in ('completed','archived') %}data-confirm="{{ text }} '{{ project.name }}'? No records are deleted." data-confirm-title="{{ text }}?" data-confirm-label="{{ text }}"{% endif %}>
       {% include 'csrf.html' %}<input type="hidden" name="status" value="{{ target }}">
       {% if project.status in ('completed','archived') and target == 'active' %}<input type="hidden" name="confirm" value="yes">{% endif %}
       <button>{{ text }}</button></form>
