@@ -507,3 +507,5 @@ def test_icon_assets_match_sprite():
     # Stroke/fill must be on the shapes themselves: attributes on <symbol> do not
     # inherit into <use> shadow trees, which made stroke-only icons invisible.
     assert sprite.count('stroke="currentColor"') >= 37
+    templates = "\n".join(p.read_text(encoding="utf-8") for p in (root / "tracker" / "templates").glob("*.html"))
+    assert templates.count("<use ") == templates.count('<svg viewBox="0 0 24 24"')   # every icon scales, none clip
