@@ -611,28 +611,31 @@ def user_create():
 
 @bp.post("/contributors/<int:contributor_id>/delete")
 def contributor_delete(contributor_id):
-    """Delete a contributor with no account — only when they have no contributions.
+    """Delete a contributor with no account — only when they have no live contributions.
 
     Their project memberships and task assignments go with them, but anyone with
     recorded contributions must be linked to an account or removed from their
     projects instead, so contribution history is never cascade-deleted.
+    Entries already deleted (soft-deleted) are invisible everywhere and their
+    deletion is already in the activity log, so they are purged here rather
+    than blocking the delete forever.
     """
     person = db.one("SELECT * FROM contributors WHERE id = ?", (contributor_id,))
     if not person:
         abort(404)
     if person["user_id"] is not None:
         raise Invalid("This contributor has a registered account. Deactivate the account instead.")
-    # Count soft-deleted rows too: they still reference the membership (FK), so
-    # any contribution row at all must block deleting the membership/person.
     contributions = db.one("""SELECT COUNT(*) AS n FROM contributions co
         JOIN project_members m ON co.member_id = m.id
-        WHERE m.contributor_id = ?""", (contributor_id,))["n"]
+        WHERE m.contributor_id = ? AND co.deleted_at IS NULL""", (contributor_id,))["n"]
     if contributions:
         raise Invalid(f"Cannot delete {person['full_name']}: they have {contributions} contribution(s). "
                       "Link them to an account, or remove them from their projects instead — history is kept.")
     services.log("contributor_deleted", "contributor", contributor_id,
                  f"Deleted contributor without an account: {person['full_name']} (#{contributor_id})")
     connection = db.get_db()
+    connection.execute("""DELETE FROM contributions WHERE deleted_at IS NOT NULL AND member_id IN
+        (SELECT id FROM project_members WHERE contributor_id = ?)""", (contributor_id,))
     connection.execute("""DELETE FROM task_assignees WHERE member_id IN
         (SELECT id FROM project_members WHERE contributor_id = ?)""", (contributor_id,))
     connection.execute("DELETE FROM project_members WHERE contributor_id = ?", (contributor_id,))
@@ -687,11 +690,11 @@ def user_action(user_id):
         linked = db.one("SELECT * FROM contributors WHERE user_id = ?", (user_id,))
         kept_history = False
         if linked:
-            # Include soft-deleted rows: they still reference the membership, so
-            # the contributor must be kept (unlinked) whenever any row exists.
+            # Only live contributions are history worth keeping; soft-deleted
+            # rows are purged below together with the memberships.
             kept_history = db.one("""SELECT COUNT(*) AS n FROM contributions co
                 JOIN project_members m ON co.member_id = m.id
-                WHERE m.contributor_id = ?""", (linked["id"],))["n"] > 0
+                WHERE m.contributor_id = ? AND co.deleted_at IS NULL""", (linked["id"],))["n"] > 0
         services.log("user_deleted", "user", user_id,
                      f"Deleted account: {user['full_name']} ({user['username']}, #{user_id})")
         connection = db.get_db()
@@ -702,6 +705,8 @@ def user_action(user_id):
         if linked and kept_history:
             db.update("contributors", linked["id"], user_id=None, invite_code=None, updated_at=db.now())
         elif linked:
+            connection.execute("""DELETE FROM contributions WHERE deleted_at IS NOT NULL AND member_id IN
+                (SELECT id FROM project_members WHERE contributor_id = ?)""", (linked["id"],))
             connection.execute("""DELETE FROM task_assignees WHERE member_id IN
                 (SELECT id FROM project_members WHERE contributor_id = ?)""", (linked["id"],))
             connection.execute("DELETE FROM project_members WHERE contributor_id = ?", (linked["id"],))

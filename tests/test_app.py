@@ -475,11 +475,10 @@ def test_activity_clear(app, admin):
 
 
 def test_delete_with_only_soft_deleted_contributions(app, admin):
-    """Regression: soft-deleted rows still FK-reference the membership.
-
-    Deleting the linked account must keep (unlink) the contributor instead of
-    failing with a foreign-key error when deleting their membership.
-    """
+    """Entries already deleted (soft-deleted) must not block deleting the
+    contributor: they are invisible everywhere and their deletion is in the
+    activity log, so they are purged together with the memberships instead
+    of failing on the membership foreign key."""
     a = new_project(admin, "Alpha")
     member = add_member(app, admin, a, full_name="Soft Only")
     person = rows(app, "SELECT contributor_id FROM project_members WHERE id = ?", member)[0][0]
@@ -487,15 +486,23 @@ def test_delete_with_only_soft_deleted_contributions(app, admin):
     post(admin, f"/admin/projects/{a}/contributions/{entry}/delete")
     assert rows(app, "SELECT deleted_at IS NOT NULL FROM contributions") == [(1,)]
 
-    post(admin, f"/admin/contributors/{person}/delete")       # still blocked: a row exists
-    assert rows(app, "SELECT id FROM contributors WHERE id = ?", person) == [(person,)]
+    post(admin, f"/admin/contributors/{person}/delete")       # no live entries: allowed now
+    assert rows(app, "SELECT id FROM contributors WHERE id = ?", person) == []
+    assert rows(app, "SELECT COUNT(*) FROM project_members WHERE contributor_id = ?", person) == [(0,)]
+    assert rows(app, "SELECT COUNT(*) FROM contributions") == [(0,)]
 
+    # Same for a linked account: with no live history the person goes too.
+    member2 = add_member(app, admin, a, full_name="Soft Linked")
+    person2 = rows(app, "SELECT contributor_id FROM project_members WHERE id = ?", member2)[0][0]
+    entry2 = add_entry(app, admin, a, member2)
+    post(admin, f"/admin/projects/{a}/contributions/{entry2}/delete")
     sam, sam_id = register(app, admin, username="sam")
-    post(admin, f"/admin/users/{sam_id}", {"action": "link", "contributor_id": person})
+    post(admin, f"/admin/users/{sam_id}", {"action": "link", "contributor_id": person2})
     post(admin, f"/admin/users/{sam_id}", {"action": "delete"})
     assert rows(app, "SELECT id FROM users WHERE id = ?", sam_id) == []
-    assert rows(app, "SELECT user_id FROM contributors WHERE id = ?", person) == [(None,)]
-    assert rows(app, "SELECT COUNT(*) FROM project_members WHERE contributor_id = ?", person) == [(1,)]
+    assert rows(app, "SELECT id FROM contributors WHERE id = ?", person2) == []
+    assert rows(app, "SELECT COUNT(*) FROM project_members WHERE contributor_id = ?", person2) == [(0,)]
+    assert rows(app, "SELECT COUNT(*) FROM contributions") == [(0,)]
 
 
 def test_icon_assets_match_sprite():
