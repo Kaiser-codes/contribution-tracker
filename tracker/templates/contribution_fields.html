@@ -1,8 +1,8 @@
-<label>Title or task name<input name="title" required maxlength="200" value="{{ entry.title if entry }}"></label>
+<label>Title or task name<input name="title" required maxlength="200" value="{{ entry.title if entry else (selected_task.title if selected_task else '') }}"></label>
 <label>What was done<textarea name="description" rows="4" maxlength="5000">{{ entry.description if entry }}</textarea></label>
 <label>Date performed<input type="date" name="performed_at" required value="{{ entry.performed_at if entry else today }}"></label>
 <label>Category<select name="category">{% for c in CATEGORIES %}<option {% if entry and entry.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
-<label>Linked task (optional)<select name="task_id"><option value="">None</option>{% for t in task_list %}<option value="{{ t.id }}" {% if entry and entry.task_id == t.id %}selected{% endif %}>{{ t.title }}</option>{% endfor %}</select></label>
+<label>Linked task (optional)<select name="task_id"><option value="">None</option>{% for t in task_list %}<option value="{{ t.id }}" {% if (entry and entry.task_id == t.id) or (selected_task and selected_task.id == t.id) %}selected{% endif %}>{{ t.title }}</option>{% endfor %}</select></label>
 <div class="row">
   <label>Effort (optional)<input type="number" name="effort_value" min="0" step="any" value="{{ entry.effort_value if entry and entry.effort_value is not none }}"></label>
   <label>Unit<select name="effort_unit"><option value="hours">hours</option><option value="points" {% if entry and entry.effort_unit == 'points' %}selected{% endif %}>points</option></select></label>

@@ -455,6 +455,13 @@ progress::-moz-progress-bar {
 .feed li { padding: 8px 2px; border-bottom: 1px solid var(--line); transition: background var(--dur-fast) var(--ease); border-radius: 6px; }
 .feed li:hover { background: var(--hover); }
 .feed li:last-child { border-bottom: 0; }
+/* Member task list: an assigned, still-open task links straight to the
+   contribution form with that task preselected. */
+.task-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.task-main { min-width: 0; overflow-wrap: anywhere; }
+.task-link { color: var(--ink); font-weight: 650; text-decoration: none; }
+.task-link:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.task-log { margin-left: auto; flex: none; }
 time { color: var(--muted); font-size: .82rem; margin-right: 6px; }
 
 .empty {

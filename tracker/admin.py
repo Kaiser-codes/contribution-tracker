@@ -385,7 +385,7 @@ def contribution_new(project_id):
 def contribution_form(project_record, entry, history=()):
     project_id = project_record["id"]
     return render_template(
-        "contribution_form.html", project=project_record, tab="contributions", entry=entry,
+        "contribution_form.html", project=project_record, tab="contributions", entry=entry, selected_task=None,
         members=assignable(project_id, [entry["member_id"]] if entry else []), history=history, today=date.today().isoformat(),
         task_list=db.query("SELECT id, title FROM tasks WHERE project_id = ? ORDER BY title", (project_id,)))
 

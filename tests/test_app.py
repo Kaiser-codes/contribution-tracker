@@ -521,6 +521,31 @@ def test_project_cards_are_fully_clickable(app, admin):
     assert "queue-card stretched-card" in admin.get("/admin/pending").get_data(as_text=True)
 
 
+def test_member_logs_contribution_from_assigned_task(app, admin):
+    a = new_project(admin, "Alpha")
+    sam, sam_id = register(app, admin, "sam")
+    member = add_member(app, admin, a, source=f"user:{sam_id}")
+    post(admin, f"/admin/projects/{a}/tasks",
+         {"title": "Relief goods packing", "status": "todo", "visible_to_members": "1",
+          "assignees": str(member), "due_date": "2026-12-20"})
+    task = rows(app, "SELECT MAX(id) FROM tasks")[0][0]
+    page = sam.get(f"/me/projects/{a}").get_data(as_text=True)
+    assert "assigned to you" in page and "Log contribution" in page and f"task_id={task}" in page
+    form = sam.get(f"/me/submit?project_id={a}&task_id={task}").get_data(as_text=True)
+    assert 'value="Relief goods packing"' in form        # title prefilled from the task
+    assert f'value="{task}" selected' in form            # linked task preselected
+    assert "Logging a contribution for task" in form
+    # Submitting straight from there links the entry to the task.
+    post(sam, "/me/submit", {**entry_data(member, "Relief goods packing"), "project_id": a,
+                             "task_id": str(task), "status": "completed", "is_completed": "1"})
+    assert rows(app, "SELECT task_id, review_status FROM contributions")[0] == (task, "pending")
+    # A task that is not in this project is never preselected (the title
+    # stays empty and the task option renders unselected).
+    other = sam.get(f"/me/submit?project_id={a}&task_id=999").get_data(as_text=True)
+    assert 'maxlength="200" value=""' in other and f'<option value="{task}" >' in other
+    assert "Logging a contribution for task" not in other
+
+
 def test_review_from_contributions_and_notification_bell(app, admin):
     a = new_project(admin, "Alpha")
     sam, sam_id = register(app, admin, "sam")

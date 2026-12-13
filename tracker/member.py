@@ -127,5 +127,15 @@ def submit(entry_id=None):
         return redirect(url_for("member.contributions"))
     task_list = db.query("SELECT id, title FROM tasks WHERE project_id = ? AND visible_to_members = 1",
                          (chosen,)) if membership else []
+    # Arriving from an assigned task on the project page preselects it (and
+    # prefills the title). A task from another project, or one members
+    # cannot see, is simply ignored — the form still opens unlinked.
+    selected_task = None
+    if membership and not entry:
+        task_id = request.args.get("task_id", type=int)
+        if task_id:
+            selected_task = db.one("""SELECT id, title FROM tasks WHERE id = ? AND project_id = ?
+                AND visible_to_members = 1""", (task_id, chosen))
     return render_template("submit.html", open_projects=open_projects, project=membership, entry=entry,
-                           task_list=task_list, today=date.today().isoformat())
+                           task_list=task_list, selected_task=selected_task,
+                           today=date.today().isoformat())
