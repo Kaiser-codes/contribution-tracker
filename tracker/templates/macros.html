@@ -2,7 +2,7 @@
 
 {% macro password_field(text, name, field_id, autocomplete='new-password', hint=None, minlength=None) %}
 <label>{{ text }}
-  <span class="password-field"><input id="{{ field_id }}" type="password" name="{{ name }}" required{% if minlength %} minlength="{{ minlength }}"{% endif %} autocomplete="{{ autocomplete }}"><button type="button" class="password-toggle" data-password-toggle aria-label="Show password" aria-pressed="false" title="Show password"><svg class="eye-open" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#icon-eye"></use></svg><svg class="eye-closed" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#icon-eye-off"></use></svg></button></span>
+  <span class="password-field"><input id="{{ field_id }}" type="password" name="{{ name }}" required{% if minlength %} minlength="{{ minlength }}"{% endif %} autocomplete="{{ autocomplete }}"><button type="button" class="password-toggle" data-password-toggle aria-label="Show password" aria-pressed="false" title="Show password"><svg class="eye-open" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-eye"></use></svg><svg class="eye-closed" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-eye-off"></use></svg></button></span>
   {% if hint %}<small class="field-hint">{{ hint }}</small>{% endif %}
 </label>
 {% endmacro %}

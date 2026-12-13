@@ -479,3 +479,6 @@ def test_icon_assets_match_sprite():
     sprite = (root / "tracker" / "static" / "icons.svg").read_text(encoding="utf-8")
     assert assets == sorted(re.findall(r'id="icon-([^"]+)"', sprite))
     assert {"sun", "moon", "eye", "eye-off"} <= set(assets)
+    # Stroke/fill must be on the shapes themselves: attributes on <symbol> do not
+    # inherit into <use> shadow trees, which made stroke-only icons invisible.
+    assert sprite.count('stroke="currentColor"') >= 37

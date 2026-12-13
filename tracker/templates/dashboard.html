@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% import 'macros.html' as ui with context %}
-{% macro stat_icon(name) %}<svg aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#icon-{{ name }}"></use></svg>{% endmacro %}
+{% macro stat_icon(name) %}<svg aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-{{ name }}"></use></svg>{% endmacro %}
 {% block content %}
 <header class="page-head">
   <div><h1>Admin dashboard</h1><span class="db-pill">Local-first · SQLite</span></div>

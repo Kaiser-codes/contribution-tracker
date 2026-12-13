@@ -646,6 +646,14 @@ progress.mini-progress { height: 7px; margin-top: 10px; }
 .modal-card p { margin: 0 0 6px; }
 .modal-actions { justify-content: flex-end; margin-top: 18px; margin-bottom: 0; }
 
+/* Smooth theme cross-fade, only while switching (class added by app.js for 350ms) */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-transition *, html.theme-transition *::before, html.theme-transition *::after {
+    transition: background-color .3s ease, border-color .3s ease, color .3s ease,
+                fill .3s ease, stroke .3s ease, box-shadow .3s ease !important;
+  }
+}
+
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

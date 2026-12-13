@@ -155,6 +155,8 @@ if (themeToggles.length) {
   syncThemeButtons();
   themeToggles.forEach(btn => btn.addEventListener('click', () => {
     const dark = document.documentElement.dataset.theme !== 'dark';
+    document.documentElement.classList.add('theme-transition');
+    setTimeout(() => document.documentElement.classList.remove('theme-transition'), 350);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     try { localStorage.setItem('ct-theme', dark ? 'dark' : 'light'); } catch { /* ignore */ }
     syncThemeButtons();
