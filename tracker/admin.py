@@ -256,6 +256,27 @@ def member_detail(project_id, member_id):
                            history=stats.contributions({"member": member_id}))
 
 
+@bp.post("/projects/<int:project_id>/members/<int:member_id>/remove")
+def member_remove(project_id, member_id):
+    """Remove a contributor from this project (admins only, like the whole blueprint).
+
+    They leave the roster and lose member access to the project; their
+    recorded contributions and task history stay untouched, and an admin
+    can reinstate them by setting Membership back to Active on their page.
+    """
+    services.project_or_404(project_id, writable=True)
+    membership = services.row_in_project("project_members", member_id, project_id)
+    if membership["membership_status"] == "removed":
+        raise Invalid("This contributor has already been removed from this project.")
+    person = db.one("SELECT full_name FROM contributors WHERE id = ?", (membership["contributor_id"],))
+    db.update("project_members", member_id, membership_status="removed")
+    services.log("member_removed", "membership", member_id,
+                 f"Contributor removed: {person['full_name']}", project_id)
+    services.touch_project(project_id)
+    return done("Contributor removed from this project. Their history stays.",
+                "admin.members", project_id=project_id)
+
+
 # ---------- tasks ----------
 def task_form_values(project_id):
     values = dict(title=services.text(request.form, "title", "Task title", True),

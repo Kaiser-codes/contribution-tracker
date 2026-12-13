@@ -19,5 +19,11 @@
   {% endif %}
 </section>
 </div>
+{% if membership.membership_status != 'removed' and project.status != 'archived' %}
+<section class="card danger-zone"><h3>Remove contributor</h3>
+  <p class="muted">Takes {{ person.full_name }} off this project's roster. They will no longer see the project or submit contributions to it, but everything they have recorded stays. You can reinstate them any time by setting Membership back to Active in the form above.</p>
+  <form method="post" action="{{ url_for('admin.member_remove', project_id=project.id, member_id=membership.id) }}" data-confirm="Remove {{ person.full_name }} from this project? They will no longer see or submit to it. Their recorded contributions stay." data-confirm-title="Remove contributor?" data-confirm-label="Remove">{% include 'csrf.html' %}<button class="danger">Remove contributor from this project</button></form>
+</section>
+{% endif %}
 <section class="card"><h2>Contribution history in this project</h2>{% if project.status != 'archived' and membership.membership_status != 'removed' %}<p><a class="button primary" href="{{ url_for('admin.contribution_new', project_id=project.id, member=membership.id) }}">Add contribution</a></p>{% endif %}{{ ui.entries(history, admin=true, show_project=false, empty='Nothing recorded yet.') }}</section>
 {% endblock %}

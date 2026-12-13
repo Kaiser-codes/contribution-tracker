@@ -34,7 +34,7 @@
   <h2>{{ p.full_name }} <small class="muted">Contributor #{{ p.id }}{% if p.username %} · {{ p.username }}{% endif %}{% if p.email %} · {{ p.email }}{% endif %}</small></h2>
   <p><span class="badge">No account</span> <span class="muted">· {{ p.projects }} active project(s) · {{ p.contributions }} contribution(s){% if p.invite_code %} · invite code issued{% endif %}</span></p>
   {% if p.contributions %}
-  <p class="muted">Has contribution history — link this contributor to a registered account, or remove them from their projects, instead of deleting.</p>
+  <p class="muted">Has contribution history — link this contributor to a registered account, or remove them from their projects (open the project → Contributors → Remove), instead of deleting.</p>
   {% else %}
   <div class="user-actions">
   <form method="post" action="{{ url_for('admin.contributor_delete', contributor_id=p.id) }}" data-confirm="Delete this contributor{% if p.memberships %} and remove them from their projects{% endif %}? They have no contributions. This cannot be undone." data-confirm-title="Delete contributor?" data-confirm-label="Delete">{% include 'csrf.html' %}

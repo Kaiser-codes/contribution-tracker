@@ -1,11 +1,12 @@
 {% extends 'base.html' %}{% import 'macros.html' as ui with context %}
 {% block content %}{% include 'project_nav.html' %}
 {% if members %}<div class="scroll"><table class="sortable">
-<thead><tr><th>Name</th><th>ID</th><th>Role</th><th>Username / email</th><th>Joined</th><th>Membership</th><th>Account</th><th>Entries</th></tr></thead>
+<thead><tr><th>Name</th><th>ID</th><th>Role</th><th>Username / email</th><th>Joined</th><th>Membership</th><th>Account</th><th>Entries</th><th>Action</th></tr></thead>
 <tbody>{% for m in members %}<tr>
   <td><a href="{{ url_for('admin.member_detail', project_id=project.id, member_id=m.id) }}">{{ m.full_name }}</a></td>
   <td>#{{ m.person_id }}</td><td>{{ m.project_role }}</td><td>{{ m.username or '' }} {{ m.email or '' }}</td><td>{{ m.joined_at }}</td>
-  <td>{{ ui.badge(m.membership_status) }}</td><td>{{ 'Has account' if m.user_id else 'No account' }}</td><td>{{ m.entries }}</td></tr>{% endfor %}</tbody>
+  <td>{{ ui.badge(m.membership_status) }}</td><td>{{ 'Has account' if m.user_id else 'No account' }}</td><td>{{ m.entries }}</td>
+  <td>{% if m.membership_status == 'removed' %}<span class="muted">Removed</span>{% elif project.status != 'archived' %}<form method="post" action="{{ url_for('admin.member_remove', project_id=project.id, member_id=m.id) }}" data-confirm="Remove {{ m.full_name }} from this project? They will no longer see or submit to it. Their recorded contributions stay." data-confirm-title="Remove contributor?" data-confirm-label="Remove">{% include 'csrf.html' %}<button class="danger btn-small">Remove</button></form>{% endif %}</td></tr>{% endfor %}</tbody>
 </table></div>{% else %}<p class="empty">No contributors yet. Add the first one below.</p>{% endif %}
 {% if project.status != 'archived' %}
 <form method="post" class="card stack narrow">{% include 'csrf.html' %}<h2>Add contributor</h2>

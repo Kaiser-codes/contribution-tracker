@@ -546,6 +546,37 @@ def test_member_logs_contribution_from_assigned_task(app, admin):
     assert "Logging a contribution for task" not in other
 
 
+def test_admin_can_remove_contributor_from_project(app, admin):
+    a = new_project(admin, "Alpha")
+    sam, sam_id = register(app, admin, "sam")
+    member = add_member(app, admin, a, source=f"user:{sam_id}")
+    add_entry(app, admin, a, member, "Sam's work")
+    # Only admins may remove: a contributor gets a 403 and nothing changes.
+    assert sam.post(f"/admin/projects/{a}/members/{member}/remove",
+                    data={"csrf_token": token(sam)}).status_code == 403
+    assert rows(app, "SELECT membership_status FROM project_members")[0][0] == "active"
+    # The members list offers the action; using it removes them from the roster.
+    assert ">Remove</button>" in admin.get(f"/admin/projects/{a}/members").get_data(as_text=True)
+    response = post(admin, f"/admin/projects/{a}/members/{member}/remove")
+    assert response.status_code == 302 and f"/admin/projects/{a}/members" in response.location
+    assert rows(app, "SELECT membership_status FROM project_members")[0][0] == "removed"
+    # Their recorded history is untouched, but project access is gone.
+    assert rows(app, "SELECT COUNT(*) FROM contributions") == [(1,)]
+    assert sam.get(f"/me/projects/{a}").status_code == 404
+    gone = sam.post("/me/submit", data={"csrf_token": token(sam), "project_id": str(a),
+                                        **entry_data(member, "Late work")})
+    assert gone.status_code == 404
+    # Removing again is reported, not silently repeated.
+    again = post(admin, f"/admin/projects/{a}/members/{member}/remove", headers={"Referer": f"/admin/projects/{a}/members"})
+    assert "already been removed" in admin.get(f"/admin/projects/{a}/members").get_data(as_text=True)
+    # An archived project cannot be changed.
+    b = new_project(admin, "Beta")
+    member_b = add_member(app, admin, b, source=f"user:{sam_id}")
+    post(admin, f"/admin/projects/{b}/status", {"status": "archived"})
+    post(admin, f"/admin/projects/{b}/members/{member_b}/remove", headers={"Referer": f"/admin/projects/{b}/members"})
+    assert rows(app, "SELECT membership_status FROM project_members WHERE id = ?", member_b)[0][0] == "active"
+
+
 def test_review_from_contributions_and_notification_bell(app, admin):
     a = new_project(admin, "Alpha")
     sam, sam_id = register(app, admin, "sam")

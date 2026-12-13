@@ -337,6 +337,7 @@ button.primary:active, .button.primary:active { background: var(--accent-active)
 
 .danger { color: var(--danger); border-color: var(--danger-line); }
 .danger:hover { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.danger-zone { border-color: var(--danger-line); }
 
 fieldset { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px 16px; }
 legend { font-weight: 700; padding: 0 6px; }
