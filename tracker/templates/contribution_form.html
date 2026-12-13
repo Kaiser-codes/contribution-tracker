@@ -10,7 +10,7 @@
   {% if project.status != 'archived' %}<button class="primary">Save contribution</button>{% endif %}
 </form>
 {% if entry %}
-  {% if project.status != 'archived' %}<form method="post" action="{{ url_for('admin.contribution_delete', project_id=project.id, entry_id=entry.id) }}" data-confirm="Delete this entry? It leaves all statistics. A record stays in the activity log." data-confirm-title="Delete entry?" data-confirm-label="Delete">{% include 'csrf.html' %}<button class="danger">Delete entry</button></form>{% endif %}
+  {% if project.status != 'archived' %}<form method="post" class="delete-entry" action="{{ url_for('admin.contribution_delete', project_id=project.id, entry_id=entry.id) }}" data-confirm="Delete this entry? It leaves all statistics. A record stays in the activity log." data-confirm-title="Delete entry?" data-confirm-label="Delete">{% include 'csrf.html' %}<button class="danger">Delete entry</button></form>{% endif %}
   <section class="card form-wide"><h2>Audit history</h2><ul class="feed">{% for row, details in history %}<li><time>{{ row.created_at }} UTC</time> {{ row.summary }} <span class="muted">· {{ row.actor }}</span>
     {% for field, pair in details.items() if pair is not string and pair|length == 2 %}<div class="muted">{{ field }}: {{ pair[0] }} → {{ pair[1] }}</div>{% endfor %}</li>{% endfor %}</ul></section>
 {% endif %}

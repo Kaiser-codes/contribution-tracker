@@ -263,6 +263,9 @@ main { padding: 28px 32px 40px; max-width: 1320px; transition: margin-left var(-
    roomier padding than a plain card, instead of a squeezed 560px box
    marooned at the left of a wide screen. */
 .form-wide { max-width: 800px; padding: 26px 28px; gap: 14px; }
+/* Breathing room below the standalone Delete button so the Audit history
+   card underneath does not sit flush against it. */
+.delete-entry { margin: 4px 0 20px; }
 body:not(:has(.side)) main { margin: 7vh auto; max-width: 520px; padding: 16px; }
 body:not(:has(.side)) .card { box-shadow: var(--shadow-lg); padding: 28px; }
 
