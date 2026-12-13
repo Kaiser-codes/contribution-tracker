@@ -355,8 +355,9 @@ def test_users_filter_promote_and_safe_delete(app, admin):
     assert "<h2>History Person <small" not in users_page("?kind=registered") and "Sam" in users_page("?kind=registered")
     assert "Spare Person" in users_page("?q=spare") and "Spare Person" not in users_page("?q=spare&kind=admins")
 
-    # Sign-out asks first (markup hook for the shared confirm handler).
-    assert 'data-confirm="Are you sure you want to sign out?"' in page
+    # Sign-out asks first, in an in-page modal (not the browser's native prompt).
+    assert 'id="signout-form"' in page and 'id="signout-modal"' in page
+    assert 'data-confirm="Are you sure you want to sign out?"' not in page
 
     # Only an admin can promote, and only an active account can be promoted.
     assert post(sam, f"/admin/users/{sam_id}", {"action": "promote"}).status_code == 403

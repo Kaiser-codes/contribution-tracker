@@ -73,6 +73,42 @@ document.querySelectorAll('table.sortable').forEach(table => {
   });
 });
 
+// Sign-out confirmation: in-page modal instead of the browser's native prompt.
+const signoutForm = document.getElementById('signout-form');
+const signoutModal = document.getElementById('signout-modal');
+if (signoutForm && signoutModal) {
+  const cancelBtn = document.getElementById('signout-cancel');
+  const confirmBtn = document.getElementById('signout-confirm');
+  const triggerBtn = signoutForm.querySelector('button');
+  const closeModal = () => {
+    signoutModal.hidden = true;
+    document.removeEventListener('keydown', onKeyDown, true);
+    triggerBtn?.focus();
+  };
+  const onKeyDown = event => {
+    if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
+    if (event.key === 'Tab') {
+      const focusables = [cancelBtn, confirmBtn];
+      const index = focusables.indexOf(document.activeElement);
+      if (event.shiftKey && index <= 0) { event.preventDefault(); confirmBtn.focus(); }
+      else if (!event.shiftKey && index === focusables.length - 1) { event.preventDefault(); cancelBtn.focus(); }
+    }
+  };
+  signoutForm.addEventListener('submit', event => {
+    event.preventDefault();
+    signoutModal.hidden = false;
+    document.addEventListener('keydown', onKeyDown, true);
+    cancelBtn.focus();
+  });
+  cancelBtn.addEventListener('click', closeModal);
+  confirmBtn.addEventListener('click', () => {
+    signoutModal.hidden = true;
+    document.removeEventListener('keydown', onKeyDown, true);
+    signoutForm.submit();   // native submit(): bypasses this handler, logs out for real
+  });
+  signoutModal.addEventListener('click', event => { if (event.target === signoutModal) closeModal(); });
+}
+
 // Sidebar collapse (presentation only; remembered locally, never sent to the server).
 // The initial state is applied pre-paint by sidebar-init.js (<html class>); here we
 // only sync the button's aria state and handle clicks.

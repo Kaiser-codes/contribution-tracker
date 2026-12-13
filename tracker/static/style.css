@@ -524,6 +524,24 @@ progress.mini-progress { height: 7px; margin-top: 10px; }
   .project-meta { grid-column: 1 / -1; align-items: flex-start; text-align: left; flex-direction: row; flex-wrap: wrap; align-items: center; }
 }
 
+/* ---------- In-page confirmation modal (sign out) ---------- */
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 50; padding: 16px;
+  display: grid; place-items: center;
+  background: rgb(15 42 74 / 0.45); backdrop-filter: blur(2px);
+}
+.modal-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 24px; width: 100%; max-width: 400px; box-shadow: var(--shadow-lg);
+  animation: modal-in var(--dur-med) var(--ease) both;
+}
+.modal-card p { margin: 0 0 6px; }
+.modal-actions { justify-content: flex-end; margin-top: 18px; margin-bottom: 0; }
+
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
