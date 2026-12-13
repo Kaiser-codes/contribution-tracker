@@ -1,6 +1,20 @@
 {% extends 'base.html' %}{% import 'macros.html' as ui with context %}
 {% block content %}<h1>Users</h1>
 
+<details class="card details-card">
+  <summary><strong>Add a registered user</strong> <span class="muted">(e.g. a [TEST] dummy account)</span></summary>
+  <form method="post" action="{{ url_for('admin.user_create') }}" class="filters">{% include 'csrf.html' %}
+    <label>Full name<input name="full_name" required maxlength="100" placeholder="[TEST] Dummy One" autocomplete="off"></label>
+    <label>Username<input name="username" required minlength="3" maxlength="40" autocomplete="off"></label>
+    <label>Email (optional)<input type="email" name="email" autocomplete="off"></label>
+    {{ ui.password_field('Temporary password', 'password', 'new-user-password', 'new-password',
+         hint='At least ' ~ password_min_length ~ ' characters. Share it securely — they should change it after first logging in.',
+         minlength=password_min_length) }}
+    <button class="primary">Create user</button>
+  </form>
+  <p class="muted">Created accounts are active immediately. Assign them to projects from their card below, then record contributions for them like any member.</p>
+</details>
+
 <form class="filters" method="get" data-auto-filter>
   <label>Search<input name="q" value="{{ q }}" placeholder="Name, username, or email"></label>
   <label>View

@@ -299,6 +299,8 @@ input:disabled, select:disabled, textarea:disabled, button:disabled { opacity: .
 }
 .user-actions .user-action-danger { margin-left: auto; }
 .mt { margin-top: 16px; }
+.details-card { padding-top: 12px; padding-bottom: 12px; }
+.details-card summary { cursor: pointer; }
 .detail-list { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; margin: 0; }
 .detail-list dt { color: var(--muted); font-weight: 650; }
 .detail-list dd { margin: 0; overflow-wrap: anywhere; }

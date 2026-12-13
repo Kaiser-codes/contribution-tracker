@@ -29,7 +29,8 @@ no build step is needed.)
   weights, category/status breakdowns, monthly trend, recent activity feed
 - Search, filters, sortable tables, CSV export, audit history of important changes
 - Secure first-admin setup (no default password), role-based access, registration
-  with admin approval, invitation codes
+  with admin approval, invitation codes, admin-created accounts (e.g. `[TEST]` dummies,
+  assignable to projects and contributions like any member)
 - Argon2id password hashing, CSRF protection, per-session tokens, login rate-limiting,
   trusted-host check, security headers
 - Automatic database creation/migration at startup, safe backup and restore,

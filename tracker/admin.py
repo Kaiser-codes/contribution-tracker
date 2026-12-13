@@ -525,6 +525,20 @@ def users():
                            unlinked=unlinked, projects=project_choices())
 
 
+@bp.post("/users/create")
+def user_create():
+    """Create a registered contributor account from the admin panel (e.g. a test dummy).
+
+    The account is active immediately and managed like any other registered user:
+    assign it to projects, record contributions for it, or delete/deactivate it later.
+    """
+    user_id = auth.create_user(request.form, "contributor", "active")
+    created = db.one("SELECT full_name, username FROM users WHERE id = ?", (user_id,))
+    services.log("user_created", "user", user_id,
+                 f"{created['full_name']} ({created['username']}): created by administrator")
+    return done("User created. They can now sign in.", "admin.users", kind="registered")
+
+
 @bp.post("/contributors/<int:contributor_id>/delete")
 def contributor_delete(contributor_id):
     """Delete a contributor with no account — only when they have no contributions.

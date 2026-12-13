@@ -509,3 +509,31 @@ def test_icon_assets_match_sprite():
     assert sprite.count('stroke="currentColor"') >= 37
     templates = "\n".join(p.read_text(encoding="utf-8") for p in (root / "tracker" / "templates").glob("*.html"))
     assert templates.count("<use ") == templates.count('<svg viewBox="0 0 24 24"')   # every icon scales, none clip
+
+
+def test_admin_creates_test_user(app, admin):
+    a = new_project(admin, "Alpha")
+    assert "Add a registered user" in admin.get("/admin/users").get_data(as_text=True)
+    post(admin, "/admin/users/create",
+         {"full_name": "[TEST] Dummy One", "username": "dummyone",
+          "email": "dummy@example.com", "password": "12345678"})
+    dummy_id = rows(app, "SELECT id FROM users WHERE username = ?", "dummyone")[0][0]
+    assert rows(app, "SELECT role, account_status FROM users WHERE id = ?", dummy_id) == [("contributor", "active")]
+
+    dummy = app.test_client()                       # the dummy can log in and use the member area
+    post(dummy, "/login", {"username": "dummyone", "password": "12345678"})
+    assert dummy.get("/me/").status_code == 200
+    assert post(dummy, "/admin/users/create",
+                {"full_name": "Nope", "username": "nope", "password": "12345678"}).status_code == 403
+
+    post(admin, "/admin/users/create",
+         {"full_name": "[TEST] Shorty", "username": "shorty", "password": "1234567"})
+    post(admin, "/admin/users/create",
+         {"full_name": "[TEST] Copy", "username": "dummyone", "password": "12345678"})
+    assert rows(app, "SELECT COUNT(*) FROM users WHERE username IN ('shorty', 'dummyone')") == [(1,)]
+
+    post(admin, f"/admin/users/{dummy_id}", {"action": "assign", "project_id": a})
+    member = rows(app, """SELECT m.id FROM project_members m JOIN contributors c ON c.id = m.contributor_id
+        WHERE c.user_id = ?""", dummy_id)[0][0]
+    entry = add_entry(app, admin, a, member, title="Dummy work")
+    assert rows(app, "SELECT COUNT(*) FROM contributions WHERE id = ?", entry) == [(1,)]
