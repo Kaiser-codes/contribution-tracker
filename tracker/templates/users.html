@@ -31,6 +31,15 @@
 <article class="card">
   <h2><a href="{{ url_for('admin.user_profile', user_id=p.id) }}">{{ p.full_name }}</a> <small class="muted">User #{{ p.id }} · {{ p.username }} {{ p.email or '' }}</small></h2>
   <p>{{ p.role|capitalize }} {{ ui.badge(p.account_status) }} <span class="muted">· {{ p.projects }} active project(s) · {{ p.contributions }} contribution(s) · last sign-in {{ p.last_login_at or 'never' }}{% if p.linked_name %} · contributor record: {{ p.linked_name }}{% endif %}</span></p>
+  <div class="row">
+    <a class="button btn-small" href="{{ url_for('admin.user_profile', user_id=p.id) }}">View profile</a>
+    {% if p.id != g.user.id %}
+    <form method="post" action="{{ url_for('admin.user_action', user_id=p.id) }}" data-confirm="Delete the account for {{ p.full_name }}? This cannot be undone. Their contribution history (if any) is kept." data-confirm-title="Delete account?" data-confirm-label="Delete account">{% include 'csrf.html' %}
+      <input type="hidden" name="action" value="delete">
+      <button class="danger">Delete account</button>
+    </form>
+    {% endif %}
+  </div>
   {% if p.role != 'admin' %}
   {% set action = url_for('admin.user_action', user_id=p.id) %}
   <div class="row">
