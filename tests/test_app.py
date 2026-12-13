@@ -2,6 +2,7 @@
 import csv
 import io
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -360,6 +361,7 @@ def test_users_filter_promote_and_safe_delete(app, admin):
     assert 'favicon.ico' in page and 'logo.png' in page
     assert 'data-confirm-title="Sign out?"' in page and 'data-confirm-title="Delete contributor?"' in page
     assert 'data-confirm-title="Delete account?"' in page and ">View profile</a>" in page
+    assert 'theme-toggle' in page and 'icons.svg' in page
 
     # Only an admin can promote, and only an active account can be promoted.
     assert post(sam, f"/admin/users/{sam_id}", {"action": "promote"}).status_code == 403
@@ -399,6 +401,7 @@ def test_password_minimum_is_configurable_7_to_9(app, admin):
 
     page = app.test_client().get("/register").get_data(as_text=True)
     assert "At least 8 characters" in page and "data-password-toggle" in page     # default minimum is 8
+    assert "theme-fab" in page and "theme-init.js" in page                        # logged-out theme toggle
     assert try_register("sevenx", "1234567") == []
     assert try_register("eightx", "12345678") != []
     _set_password_minimum(app, 9)
@@ -457,3 +460,22 @@ def test_admin_user_profile_edit_deactivate_and_delete(app, admin):
     own_id = rows(app, "SELECT id FROM users WHERE role = 'admin'")[0][0]
     post(admin, f"/admin/users/{own_id}", {"action": "delete"})
     assert rows(app, "SELECT id FROM users WHERE id = ?", own_id) == [(own_id,)]
+
+
+def test_activity_clear(app, admin):
+    new_project(admin, "Alpha")
+    sam, _sam_id = register(app, admin, username="sam")
+    assert post(sam, "/admin/activity/clear").status_code == 403
+    before = rows(app, "SELECT COUNT(*) FROM activity_logs")[0][0]
+    assert before > 1
+    post(admin, "/admin/activity/clear")
+    assert rows(app, "SELECT action, summary FROM activity_logs") == [
+        ("activity_cleared", f"Activity log cleared ({before} entries deleted)")]
+
+
+def test_icon_assets_match_sprite():
+    root = Path(__file__).resolve().parents[1]
+    assets = sorted(p.stem for p in (root / "assets" / "icons").glob("*.svg"))
+    sprite = (root / "tracker" / "static" / "icons.svg").read_text(encoding="utf-8")
+    assert assets == sorted(re.findall(r'id="icon-([^"]+)"', sprite))
+    assert {"sun", "moon", "eye", "eye-off"} <= set(assets)

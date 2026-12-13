@@ -138,6 +138,29 @@ document.querySelectorAll('table.sortable').forEach(table => {
 
 // (Sign-out uses the generic in-page confirmation modal above.)
 
+// Dark/light theme toggle (presentation only; initial state set pre-paint by theme-init.js).
+const themeToggles = document.querySelectorAll('button.theme-toggle');
+if (themeToggles.length) {
+  const syncThemeButtons = () => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    themeToggles.forEach(btn => {
+      btn.setAttribute('aria-pressed', String(dark));
+      const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+      const text = btn.querySelector('.theme-label');
+      if (text) text.textContent = dark ? 'Light mode' : 'Dark mode';
+    });
+  };
+  syncThemeButtons();
+  themeToggles.forEach(btn => btn.addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme !== 'dark';
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    try { localStorage.setItem('ct-theme', dark ? 'dark' : 'light'); } catch { /* ignore */ }
+    syncThemeButtons();
+  }));
+}
+
 // Sidebar collapse (presentation only; remembered locally, never sent to the server).
 // The initial state is applied pre-paint by sidebar-init.js (<html class>); here we
 // only sync the button's aria state and handle clicks.

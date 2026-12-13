@@ -659,7 +659,16 @@ def user_action(user_id):
 @bp.route("/activity")
 def activity():
     return render_template("activity.html", activity=stats.activity(request.args.get("project", type=int), 300),
-                           projects=project_choices())
+                           projects=project_choices(),
+                           total=db.one("SELECT COUNT(*) AS n FROM activity_logs")["n"])
+
+
+@bp.post("/activity/clear")
+def activity_clear():
+    total = db.one("SELECT COUNT(*) AS n FROM activity_logs")["n"]
+    db.get_db().execute("DELETE FROM activity_logs")
+    services.log("activity_cleared", "activity", None, f"Activity log cleared ({total} entries deleted)")
+    return done("Activity log cleared.", "admin.activity")
 
 
 @bp.route("/settings", methods=["GET", "POST"])

@@ -8,6 +8,7 @@
   <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32.png') }}">
   <script src="{{ url_for('static', filename='sidebar-init.js') }}"></script>
+  <script src="{{ url_for('static', filename='theme-init.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
@@ -18,7 +19,7 @@
   <strong class="brand" title="Contribution Tracker"><img class="brand-logo" src="{{ url_for('static', filename='logo.png') }}" alt="" width="36" height="36"><span class="brand-name">Contribution Tracker</span></strong>
   <button class="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
   <div id="links">
-  {% macro icon(name) %}<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{% if name == 'dashboard' %}<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>{% elif name == 'projects' %}<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>{% elif name == 'create' %}<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>{% elif name == 'contributions' %}<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 5v1.5M4 11v1.5M4 17v1.5"/>{% elif name == 'pending' %}<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>{% elif name == 'users' %}<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>{% elif name == 'reports' %}<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V7M18 17v-8"/>{% elif name == 'activity' %}<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>{% elif name == 'settings' %}<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/>{% elif name == 'profile' %}<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>{% elif name == 'logout' %}<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>{% endif %}</svg>{% endmacro %}
+  {% macro icon(name) %}<svg class="nav-icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#icon-{{ name }}"></use></svg>{% endmacro %}
   {% macro link(endpoint, text, icon_name) %}<a href="{{ url_for(endpoint) }}" title="{{ text }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ icon(icon_name) }}<span class="nav-label">{{ text }}</span></a>{% endmacro %}
   {% if g.user['role'] == 'admin' %}
     <small>Admin panel</small>
@@ -40,8 +41,11 @@
     {{ link('auth.profile', 'Profile', 'profile') }}
     <form method="post" action="{{ url_for('auth.logout') }}" id="signout-form" data-confirm="Are you sure you want to sign out of Contribution Tracker?" data-confirm-title="Sign out?" data-confirm-label="Sign out">{% include 'csrf.html' %}<button class="linkish" title="Sign out">{{ icon('logout') }}<span class="nav-label">Sign out</span></button></form>
   </div>
+  <button type="button" class="linkish theme-toggle" aria-pressed="false" aria-label="Switch to dark mode" title="Dark mode">
+    <svg class="nav-icon theme-icon-sun" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#icon-sun"></use></svg><svg class="nav-icon theme-icon-moon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#icon-moon"></use></svg><span class="nav-label theme-label">Dark mode</span>
+  </button>
   <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="sidebar" aria-label="Collapse sidebar" title="Collapse sidebar">
-    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>
+    <svg class="nav-icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#icon-chevrons-left"></use></svg>
   </button>
 </nav>
 {% endif %}
@@ -53,6 +57,11 @@
   </div>
   {% block content %}{% endblock %}
 </main>
+{% if not g.user %}
+<button type="button" class="theme-toggle theme-fab" aria-pressed="false" aria-label="Switch to dark mode" title="Dark mode">
+  <svg class="theme-icon-sun" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#icon-sun"></use></svg><svg class="theme-icon-moon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#icon-moon"></use></svg>
+</button>
+{% endif %}
 {% if g.user %}
 <div class="modal-overlay" id="confirm-modal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
