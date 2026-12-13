@@ -49,8 +49,7 @@ git clone https://github.com/Kaiser-codes/contribution-tracker.git
 cd contribution-tracker
 ```
 
-This is a private repository — you need access to it (sign in to GitHub when prompted),
-or use SSH if you have a key set up:
+Or use SSH if you have a key set up:
 
 ```bash
 git clone git@github.com:Kaiser-codes/contribution-tracker.git
