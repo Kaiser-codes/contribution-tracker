@@ -45,9 +45,22 @@ def has_admin():
 
 
 # ---------- account helpers ----------
+PASSWORD_MIN_LENGTHS = (7, 8, 9)
+
+
+def password_min_length():
+    """Admin-configurable minimum password length (Settings), clamped to 7–9."""
+    try:
+        value = int(db.get_setting("password_min_length", "8"))
+    except (TypeError, ValueError):
+        return 8
+    return value if value in PASSWORD_MIN_LENGTHS else 8
+
+
 def check_password_rules(password):
-    if not 10 <= len(password) <= 128:
-        raise Invalid("Use a password between 10 and 128 characters.")
+    minimum = password_min_length()
+    if not minimum <= len(password) <= 128:
+        raise Invalid(f"Use a password between {minimum} and 128 characters.")
 
 
 def account_values(form, ignore_user_id=0):

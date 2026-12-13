@@ -1,6 +1,21 @@
 // Small enhancements. Permissions and validation are always enforced on the server.
 const token = document.querySelector('meta[name="csrf-token"]').content;
 
+// Show/hide password toggles (eye icons next to password fields).
+document.querySelectorAll('button[data-password-toggle]').forEach(btn =>
+  btn.addEventListener('click', event => {
+    event.preventDefault();   // the button sits inside a <label>; stop label activation too
+    const input = btn.parentElement.querySelector('input');
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', String(show));
+    const label = show ? 'Hide password' : 'Show password';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    input.focus();
+  }));
+
 function notify(text, kind) {
   const note = document.createElement('p');
   note.className = `flash ${kind} toast`;

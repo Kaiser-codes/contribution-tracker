@@ -554,20 +554,83 @@ def contributor_delete(contributor_id):
     return done("Contributor deleted.", "admin.users", kind="no-account")
 
 
+@bp.route("/users/<int:user_id>")
+def user_profile(user_id):
+    """One registered account: details, memberships, credential/status actions."""
+    user = db.one("""SELECT u.*, c.id AS contributor_id, c.full_name AS linked_name
+        FROM users u LEFT JOIN contributors c ON c.user_id = u.id WHERE u.id = ?""", (user_id,))
+    if not user:
+        abort(404)
+    memberships = db.query("""SELECT p.name, m.project_role, m.membership_status, m.joined_at
+        FROM project_members m JOIN contributors c ON c.id = m.contributor_id
+        JOIN projects p ON p.id = m.project_id WHERE c.user_id = ? ORDER BY p.name COLLATE NOCASE""",
+        (user_id,))
+    contributions = db.one("""SELECT COUNT(*) AS n FROM contributions co
+        JOIN project_members m ON co.member_id = m.id
+        WHERE m.contributor_id = ? AND co.deleted_at IS NULL""", (user["contributor_id"],))["n"] if user["contributor_id"] else 0
+    active_admins = db.one("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND account_status = 'active'")["n"]
+    return render_template("user_profile.html", user=user, memberships=memberships,
+                           contributions_count=contributions, is_self=user_id == g.user["id"],
+                           can_deactivate=(user["account_status"] == "active" and user_id != g.user["id"]
+                                           and not (user["role"] == "admin" and active_admins <= 1)))
+
+
 @bp.post("/users/<int:user_id>")
 def user_action(user_id):
     user = db.one("SELECT * FROM users WHERE id = ?", (user_id,))
     if not user:
         abort(404)
-    if user["role"] == "admin":
-        raise Invalid("Administrator accounts are managed from Profile or manage.py.")
     action = services.choice(request.form, "action",
-                             ["approve", "reject", "deactivate", "link", "assign", "reset", "promote"], "action")
+                             ["approve", "reject", "deactivate", "link", "assign", "reset", "promote",
+                              "edit", "delete"], "action")
+    if user_id == g.user["id"] and action in ("edit", "reset", "deactivate", "delete"):
+        raise Invalid("Use your Profile page to change your own account.")
+    if user["role"] == "admin" and action not in ("edit", "reset", "deactivate", "approve", "delete"):
+        raise Invalid("Administrator accounts are managed from Profile or manage.py.")
+    if action == "edit":
+        values = auth.account_values(request.form, ignore_user_id=user_id)
+        changes = services.changes(user, values)
+        db.update("users", user_id, **values, updated_at=db.now())
+        services.log("user_edited", "user", user_id,
+                     f"{user['full_name']}: edited {', '.join(changes) or 'no changes'}", details=changes)
+        return done("Login details saved.", "admin.user_profile", user_id=user_id)
+    if action == "delete":
+        active_admins = db.one("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND account_status = 'active'")["n"]
+        if user["role"] == "admin" and active_admins <= 1:
+            raise Invalid("Cannot delete the last active administrator.")
+        linked = db.one("SELECT * FROM contributors WHERE user_id = ?", (user_id,))
+        kept_history = False
+        if linked:
+            kept_history = db.one("""SELECT COUNT(*) AS n FROM contributions co
+                JOIN project_members m ON co.member_id = m.id
+                WHERE m.contributor_id = ? AND co.deleted_at IS NULL""", (linked["id"],))["n"] > 0
+        services.log("user_deleted", "user", user_id,
+                     f"Deleted account: {user['full_name']} ({user['username']}, #{user_id})")
+        connection = db.get_db()
+        for table, column in (("projects", "created_by"), ("tasks", "created_by"),
+                              ("contributions", "recorded_by_user_id")):
+            connection.execute(f"UPDATE {table} SET {column} = ? WHERE {column} = ?", (g.user["id"], user_id))
+        connection.execute("UPDATE activity_logs SET actor_user_id = NULL WHERE actor_user_id = ?", (user_id,))
+        if linked and kept_history:
+            db.update("contributors", linked["id"], user_id=None, invite_code=None, updated_at=db.now())
+        elif linked:
+            connection.execute("""DELETE FROM task_assignees WHERE member_id IN
+                (SELECT id FROM project_members WHERE contributor_id = ?)""", (linked["id"],))
+            connection.execute("DELETE FROM project_members WHERE contributor_id = ?", (linked["id"],))
+            connection.execute("DELETE FROM contributors WHERE id = ?", (linked["id"],))
+        connection.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        outcome = ("Account deleted. Their contributor history was kept." if kept_history
+                   else "Account deleted.")
+        return done(outcome, "admin.users", kind="registered")
     if action == "promote":
         if user["account_status"] != "active":
             raise Invalid("Approve the account first, then it can become an administrator.")
         db.update("users", user_id, role="admin", updated_at=db.now())
     elif action in ("approve", "reject", "deactivate"):
+        if action == "deactivate" and user["role"] == "admin":
+            active_admins = db.one("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND account_status = 'active'")["n"]
+            if active_admins <= 1:
+                raise Invalid("Cannot deactivate the last active administrator.")
         status = {"approve": "active", "reject": "rejected", "deactivate": "deactivated"}[action]
         db.update("users", user_id, account_status=status, updated_at=db.now())
     elif action == "link":
@@ -587,6 +650,8 @@ def user_action(user_id):
     else:
         auth.set_password(user, request.form.get("password", ""))
     services.log(f"user_{action}", "user", user_id, f"{user['full_name']}: {action}")
+    if action == "reset":
+        return done("User updated.", "admin.user_profile", user_id=user_id)
     return done("User updated.", "admin.users", **({"kind": "admins"} if action == "promote" else {}))
 
 
@@ -602,6 +667,8 @@ def settings():
     if request.method == "POST":
         for key in ("require_approval", "allow_submissions"):
             db.set_setting(key, "1" if request.form.get(key) else "0")
+        db.set_setting("password_min_length",
+                       services.choice(request.form, "password_min_length", ["7", "8", "9"], "password length"))
         for key in stats.WEIGHTS:
             db.set_setting(key, services.number(request.form.get(key), "Score weight", 1000))
         services.log("settings_changed", "settings", None, "Settings changed")
@@ -609,6 +676,7 @@ def settings():
     return render_template("settings.html", weights=stats.weights(),
                            require_approval=db.get_setting("require_approval", "1") == "1",
                            allow_submissions=db.get_setting("allow_submissions", "1") == "1",
+                           password_min_length=auth.password_min_length(),
                            database=current_app.config["DATABASE"])
 
 

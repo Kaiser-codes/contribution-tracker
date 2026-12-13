@@ -291,7 +291,7 @@ def test_every_page_renders(app, admin):
                 "/admin/activity", "/admin/settings", "/profile", "/forgot-password"]:
         assert admin.get(url).status_code == 200, url
     post(admin, "/admin/settings", {"weight_completed": "1", "weight_points": "1",
-                                    "weight_hours": "0.5", "weight_task": "2",
+                                    "weight_hours": "0.5", "weight_task": "2", "password_min_length": "8",
                                     "allow_submissions": "on", "require_approval": "on"})
     assert rows(app, "SELECT value FROM settings WHERE key='weight_hours'") == [("0.5",)]
     sam, sam_id = register(app, admin)
@@ -380,3 +380,79 @@ def test_users_filter_promote_and_safe_delete(app, admin):
     assert rows(app, "SELECT summary FROM activity_logs WHERE action = 'contributor_deleted'") == [
         (f"Deleted contributor without an account: Member Only (#{member_only_person})",),
         (f"Deleted contributor without an account: Spare Person (#{spare})",)]
+
+
+def _set_password_minimum(app, value):
+    connection = sqlite3.connect(app.config["DATABASE"])
+    connection.execute("INSERT INTO settings (key, value) VALUES ('password_min_length', ?) "
+                       "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (str(value),))
+    connection.commit()
+    connection.close()
+
+
+def test_password_minimum_is_configurable_7_to_9(app, admin):
+    def try_register(username, password):
+        client = app.test_client()
+        post(client, "/register", {"full_name": "New Person", "username": username, "password": password})
+        return rows(app, "SELECT id FROM users WHERE username = ?", username)
+
+    page = app.test_client().get("/register").get_data(as_text=True)
+    assert "At least 8 characters" in page and "data-password-toggle" in page     # default minimum is 8
+    assert try_register("sevenx", "1234567") == []
+    assert try_register("eightx", "12345678") != []
+    _set_password_minimum(app, 9)
+    assert "At least 9 characters" in app.test_client().get("/register").get_data(as_text=True)
+    assert try_register("eighttwo", "12345678") == []
+    assert try_register("ninex", "123456789") != []
+    _set_password_minimum(app, 7)
+    assert try_register("seveny", "1234567") != []
+    assert 'name="password_min_length"' in admin.get("/admin/settings").get_data(as_text=True)
+
+
+def test_admin_user_profile_edit_deactivate_and_delete(app, admin):
+    a = new_project(admin, "Alpha")
+    member = add_member(app, admin, a, full_name="History Person")
+    person = rows(app, "SELECT contributor_id FROM project_members WHERE id = ?", member)[0][0]
+    add_entry(app, admin, a, member)
+    sam, sam_id = register(app, admin, username="sam")
+    post(admin, f"/admin/users/{sam_id}", {"action": "assign", "project_id": a})
+
+    profile = admin.get(f"/admin/users/{sam_id}").get_data(as_text=True)
+    assert "Alpha" in profile and "sam" in profile
+
+    post(admin, f"/admin/users/{sam_id}",
+         {"action": "edit", "full_name": "Samuel", "username": "samuel", "email": "samuel@example.com"})
+    assert rows(app, "SELECT full_name, username, email FROM users WHERE id = ?", sam_id) == [
+        ("Samuel", "samuel", "samuel@example.com")]
+    post(admin, f"/admin/users/{sam_id}",
+         {"action": "edit", "full_name": "Samuel", "username": "admin", "email": ""})
+    assert rows(app, "SELECT username FROM users WHERE id = ?", sam_id) == [("samuel",)]
+
+    post(admin, f"/admin/users/{sam_id}", {"action": "reset", "password": "temppass8"})
+    assert sam.get("/admin/users").status_code == 302          # old session invalidated
+    post(sam, "/login", {"username": "samuel", "password": PASSWORD})
+    assert sam.get("/admin/users").status_code == 302          # old password no longer works (sent to login)
+    post(sam, "/login", {"username": "samuel", "password": "temppass8"})
+    assert sam.get("/admin/users").status_code == 403          # contributor, but logged in again
+
+    post(admin, f"/admin/users/{sam_id}", {"action": "deactivate"})
+    assert rows(app, "SELECT account_status FROM users WHERE id = ?", sam_id) == [("deactivated",)]
+    assert sam.get("/admin/users").status_code == 302          # blocked at the door
+    post(admin, f"/admin/users/{sam_id}", {"action": "approve"})
+    assert rows(app, "SELECT account_status FROM users WHERE id = ?", sam_id) == [("active",)]
+
+    post(admin, f"/admin/users/{sam_id}", {"action": "promote"})
+    post(admin, f"/admin/users/{sam_id}", {"action": "delete"})
+    assert rows(app, "SELECT id FROM users WHERE id = ?", sam_id) == []
+    assert rows(app, "SELECT id FROM contributors WHERE full_name = 'Samuel'") == []
+
+    _hist, hist_id = register(app, admin, username="histuser")
+    post(admin, f"/admin/users/{hist_id}", {"action": "link", "contributor_id": person})
+    post(admin, f"/admin/users/{hist_id}", {"action": "delete"})
+    assert rows(app, "SELECT id FROM users WHERE id = ?", hist_id) == []
+    assert rows(app, "SELECT user_id FROM contributors WHERE id = ?", person) == [(None,)]
+    assert rows(app, "SELECT COUNT(*) FROM contributions") == [(1,)]
+
+    own_id = rows(app, "SELECT id FROM users WHERE role = 'admin'")[0][0]
+    post(admin, f"/admin/users/{own_id}", {"action": "delete"})
+    assert rows(app, "SELECT id FROM users WHERE id = ?", own_id) == [(own_id,)]

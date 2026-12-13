@@ -29,16 +29,21 @@
 </article>
 {% else %}
 <article class="card">
-  <h2>{{ p.full_name }} <small class="muted">User #{{ p.id }} · {{ p.username }} {{ p.email or '' }}</small></h2>
+  <h2><a href="{{ url_for('admin.user_profile', user_id=p.id) }}">{{ p.full_name }}</a> <small class="muted">User #{{ p.id }} · {{ p.username }} {{ p.email or '' }}</small></h2>
   <p>{{ p.role|capitalize }} {{ ui.badge(p.account_status) }} <span class="muted">· {{ p.projects }} active project(s) · {{ p.contributions }} contribution(s) · last sign-in {{ p.last_login_at or 'never' }}{% if p.linked_name %} · contributor record: {{ p.linked_name }}{% endif %}</span></p>
   {% if p.role != 'admin' %}
   {% set action = url_for('admin.user_action', user_id=p.id) %}
   <div class="row">
+    {% if p.account_status != 'active' %}
     <form method="post" action="{{ action }}">{% include 'csrf.html' %}
-      {% if p.account_status != 'active' %}<button name="action" value="approve" class="primary">{{ 'Approve' if p.account_status == 'pending' else 'Reactivate' }}</button>{% endif %}
+      <button name="action" value="approve" class="primary">{{ 'Approve' if p.account_status == 'pending' else 'Reactivate' }}</button>
       {% if p.account_status == 'pending' %}<button name="action" value="reject">Reject</button>{% endif %}
-      {% if p.account_status == 'active' %}<button name="action" value="deactivate" class="danger">Deactivate</button>{% endif %}
     </form>
+    {% else %}
+    <form method="post" action="{{ action }}" data-confirm="Deactivate {{ p.full_name }}? They will be signed out everywhere and cannot log in until reactivated." data-confirm-title="Deactivate account?" data-confirm-label="Deactivate">{% include 'csrf.html' %}
+      <button name="action" value="deactivate" class="danger">Deactivate</button>
+    </form>
+    {% endif %}
     {% if p.account_status == 'active' %}
     <form method="post" action="{{ action }}" data-confirm="Make {{ p.full_name }} an administrator? They will have full admin access to projects, users, settings, and backups." data-confirm-title="Make administrator?" data-confirm-label="Make administrator">{% include 'csrf.html' %}
       <button name="action" value="promote" class="primary">Make administrator</button>
@@ -53,7 +58,9 @@
     {% if p.account_status == 'active' %}<form method="post" action="{{ action }}" class="filters">{% include 'csrf.html' %}<input type="hidden" name="action" value="assign">
       <label>Project<select name="project_id">{% for pr in projects if pr.status != 'archived' %}<option value="{{ pr.id }}">{{ pr.name }}</option>{% endfor %}</select></label><button>Assign</button></form>{% endif %}
     <form method="post" action="{{ action }}" class="filters">{% include 'csrf.html' %}<input type="hidden" name="action" value="reset">
-      <label>Temporary password<input type="password" name="password" minlength="10" required autocomplete="new-password"></label><button>Set password</button></form>
+      {{ ui.password_field('Temporary password', 'password', 'temp-password-' ~ p.id, 'new-password',
+           hint='At least ' ~ password_min_length ~ ' characters. The user will be signed out everywhere and should change it after logging in.',
+           minlength=password_min_length) }}<button>Set password</button></form>
   </details>{% endif %}
 </article>
 {% endif %}

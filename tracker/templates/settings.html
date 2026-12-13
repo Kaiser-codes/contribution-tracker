@@ -4,6 +4,12 @@
 <form method="post" class="card stack">{% include 'csrf.html' %}<h2>Accounts</h2>
   <label class="check"><input type="checkbox" name="require_approval" {% if require_approval %}checked{% endif %}> New accounts need approval</label>
   <label class="check"><input type="checkbox" name="allow_submissions" {% if allow_submissions %}checked{% endif %}> Contributors can submit work</label>
+  <label>Minimum password length
+    <select name="password_min_length">
+      {% for n in (7, 8, 9) %}<option value="{{ n }}" {% if password_min_length == n %}selected{% endif %}>{{ n }} characters</option>{% endfor %}
+    </select>
+  </label>
+  <p class="muted">Applies when a password is created or changed. Existing passwords keep working.</p>
   <h2>Leaderboard weights</h2>
   {% for key, text in [('weight_completed','Per completed contribution'),('weight_points','Per effort point'),('weight_hours','Per effort hour'),('weight_task','Per task done')] %}
   <label>{{ text }}<input type="number" name="{{ key }}" min="0" max="1000" step="any" value="{{ '%g'|format(weights[key]) }}" required></label>{% endfor %}

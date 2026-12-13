@@ -65,7 +65,8 @@ def create_app(data_dir=None, testing=False) -> Flask:
     @app.context_processor
     def template_globals():
         return dict(csrf_token=csrf_token, projects_for_switcher=admin.project_choices, label=lambda v: services.LABELS.get(v, v),
-                    CATEGORIES=services.CATEGORIES, STATUSES=services.STATUSES)
+                    CATEGORIES=services.CATEGORIES, STATUSES=services.STATUSES,
+                    password_min_length=auth.password_min_length())
 
     @app.after_request
     def security_headers(response):

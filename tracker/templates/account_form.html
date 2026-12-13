@@ -1,4 +1,4 @@
-{% extends 'base.html' %}
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
 {% block content %}
 <section class="card narrow">
   <h1>{{ {'setup': 'Create the first administrator', 'register': 'Register', 'login': 'Sign in'}[mode] }}</h1>
@@ -8,11 +8,13 @@
       <label>Full name<input name="full_name" required maxlength="100" autocomplete="name"></label>
       <label>Username<input name="username" required minlength="3" maxlength="40" autocomplete="username"></label>
       <label>Email (optional)<input type="email" name="email" autocomplete="email"></label>
+      {{ ui.password_field('Password', 'password', 'password', 'new-password',
+           hint='At least ' ~ password_min_length ~ ' characters. A passphrase you do not reuse elsewhere is stronger than a short complicated password.',
+           minlength=password_min_length) }}
     {% else %}
       <label>Username or email<input name="username" required autocomplete="username"></label>
+      {{ ui.password_field('Password', 'password', 'password', 'current-password') }}
     {% endif %}
-    <label>Password{% if mode != 'login' %} (10 characters or more){% endif %}
-      <input type="password" name="password" required {% if mode != 'login' %}minlength="10" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}></label>
     {% if mode == 'register' %}<label>Invitation code (if you were given one)<input name="invite_code"></label>{% endif %}
     <button class="primary">{{ {'setup': 'Create administrator', 'register': 'Create account', 'login': 'Sign in'}[mode] }}</button>
   </form>

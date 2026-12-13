@@ -1,0 +1,80 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}
+<p><a href="{{ url_for('admin.users') }}">← All users</a></p>
+<h1>{{ user.full_name }}</h1>
+<div class="grid two">
+  <section class="card">
+    <h2>Account details</h2>
+    <dl class="detail-list">
+      <dt>Username</dt><dd>{{ user.username }}</dd>
+      <dt>Email</dt><dd>{{ user.email or '—' }}</dd>
+      <dt>Role</dt><dd>{{ user.role|capitalize }}</dd>
+      <dt>Status</dt><dd>{{ ui.badge(user.account_status) }}</dd>
+      <dt>Created</dt><dd>{{ user.created_at }}</dd>
+      <dt>Last sign-in</dt><dd>{{ user.last_login_at or 'never' }}</dd>
+      <dt>Linked contributor</dt><dd>{% if user.linked_name %}{{ user.linked_name }} (#{{ user.contributor_id }}){% else %}None{% endif %}</dd>
+      <dt>Contributions</dt><dd>{{ contributions_count }}</dd>
+    </dl>
+    {% if memberships %}
+    <h3 class="mt">Projects</h3>
+    <ul>
+      {% for m in memberships %}<li>{{ m.name }} — {{ m.project_role or 'Member' }} {{ ui.badge(m.membership_status) }} <span class="muted">joined {{ m.joined_at }}</span></li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if is_self %}
+    <p class="muted">This is your signed-in account. <a href="{{ url_for('auth.profile') }}">Open your Profile</a> to change your details or password.</p>
+    {% else %}
+    <h3 class="mt">Status</h3>
+    <div class="row">
+      {% if user.account_status == 'pending' %}
+      <form method="post" action="{{ url_for('admin.user_action', user_id=user.id) }}">{% include 'csrf.html' %}
+        <button name="action" value="approve" class="primary">Approve</button>
+        <button name="action" value="reject">Reject</button>
+      </form>
+      {% elif user.account_status == 'active' %}
+        {% if can_deactivate %}
+        <form method="post" action="{{ url_for('admin.user_action', user_id=user.id) }}" data-confirm="Deactivate {{ user.full_name }}? They will be signed out everywhere and cannot log in until reactivated." data-confirm-title="Deactivate account?" data-confirm-label="Deactivate">{% include 'csrf.html' %}
+          <button name="action" value="deactivate" class="danger">Deactivate</button>
+        </form>
+        {% else %}
+        <span class="muted">This is the last active administrator account, so it cannot be deactivated.</span>
+        {% endif %}
+      {% else %}
+      <form method="post" action="{{ url_for('admin.user_action', user_id=user.id) }}">{% include 'csrf.html' %}
+        <button name="action" value="approve" class="primary">Reactivate</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {% if not is_self %}
+  <div class="stack">
+    <form method="post" action="{{ url_for('admin.user_action', user_id=user.id) }}" class="card stack">{% include 'csrf.html' %}
+      <input type="hidden" name="action" value="edit">
+      <h2>Login details</h2>
+      <label>Full name<input name="full_name" value="{{ user.full_name }}" required maxlength="100"></label>
+      <label>Username<input name="username" value="{{ user.username }}" required minlength="3" maxlength="40"></label>
+      <label>Email (optional)<input type="email" name="email" value="{{ user.email or '' }}"></label>
+      <button class="primary">Save login details</button>
+    </form>
+    <form method="post" action="{{ url_for('admin.user_action', user_id=user.id) }}" class="card stack">{% include 'csrf.html' %}
+      <input type="hidden" name="action" value="reset">
+      <h2>Temporary password</h2>
+      {{ ui.password_field('New temporary password', 'password', 'temp-password-profile', 'new-password',
+           hint='At least ' ~ password_min_length ~ ' characters. The user will be signed out everywhere and should change it after logging in.',
+           minlength=password_min_length) }}
+      <button>Set password</button>
+    </form>
+    <section class="card">
+      <h2>Delete account</h2>
+      <p class="muted">Removes this login account permanently. Their contributor history (if any) is kept; projects and entries they created are reassigned to you. Deactivate instead if you might reactivate them.</p>
+      <form method="post" action="{{ url_for('admin.user_action', user_id=user.id) }}" data-confirm="Delete the account for {{ user.full_name }}? This cannot be undone. Their contribution history (if any) is kept." data-confirm-title="Delete account?" data-confirm-label="Delete account">{% include 'csrf.html' %}
+        <input type="hidden" name="action" value="delete">
+        <button class="danger">Delete account</button>
+      </form>
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

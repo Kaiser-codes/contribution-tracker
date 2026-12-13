@@ -198,6 +198,20 @@ input:focus, select:focus, textarea:focus {
 }
 input:disabled, select:disabled, textarea:disabled, button:disabled { opacity: .55; cursor: not-allowed; }
 
+.password-field { display: flex; gap: 6px; align-items: stretch; }
+.password-field input { flex: 1; min-width: 0; }
+.password-toggle { display: grid; place-items: center; padding: 0 10px; color: var(--muted); flex: none; }
+.password-toggle svg { width: 20px; height: 20px; }
+.password-toggle .eye-closed { display: none; }
+.password-toggle[aria-pressed="true"] .eye-open { display: none; }
+.password-toggle[aria-pressed="true"] .eye-closed { display: block; }
+.field-hint { color: var(--muted); font-size: .82rem; font-weight: 400; line-height: 1.4; }
+.mt { margin-top: 16px; }
+.detail-list { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; margin: 0; }
+.detail-list dt { color: var(--muted); font-weight: 650; }
+.detail-list dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .detail-list { grid-template-columns: 1fr; gap: 2px; } .detail-list dd { margin-bottom: 8px; } }
+
 input[type="checkbox"] {
   width: 21px; height: 21px; flex: none; padding: 0; cursor: pointer;
   accent-color: var(--accent); transition: transform var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);

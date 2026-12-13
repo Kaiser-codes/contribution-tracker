@@ -11,7 +11,7 @@ DEMO = "[DEMO] "
 
 
 def ask_password():
-    first = getpass.getpass("Password (10+ characters): ")
+    first = getpass.getpass(f"Password ({auth.password_min_length()}+ characters): ")
     if first != getpass.getpass("Repeat password: "):
         sys.exit("Passwords do not match.")
     return first

@@ -1,4 +1,4 @@
-{% extends 'base.html' %}
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
 {% block content %}<h1>Profile</h1>
 <div class="grid two">
 <form method="post" class="card stack">{% include 'csrf.html' %}<h2>Your details</h2>
@@ -7,8 +7,10 @@
   <label>Email<input type="email" name="email" value="{{ g.user.email or '' }}"></label>
   <button class="primary">Save profile</button></form>
 <form method="post" class="card stack">{% include 'csrf.html' %}<input type="hidden" name="action" value="password"><h2>Change password</h2>
-  <label>Current password<input type="password" name="current_password" required autocomplete="current-password"></label>
-  <label>New password<input type="password" name="password" minlength="10" required autocomplete="new-password"></label>
+  {{ ui.password_field('Current password', 'current_password', 'current-password', 'current-password') }}
+  {{ ui.password_field('New password', 'password', 'new-password', 'new-password',
+       hint='At least ' ~ password_min_length ~ ' characters. A passphrase you do not reuse elsewhere is stronger than a short complicated password.',
+       minlength=password_min_length) }}
   <button>Change password</button></form>
 </div>
 {% endblock %}
