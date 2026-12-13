@@ -42,12 +42,23 @@ def create_app(data_dir=None, testing=False) -> Flask:
     data_dir.mkdir(parents=True, exist_ok=True)
     production = os.environ.get("CT_PRODUCTION") == "1"
     trusted_hosts = [h.strip() for h in os.environ.get("CT_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
-    if os.environ.get("CT_HOST") in ("0.0.0.0", "::"):
+    ct_host = os.environ.get("CT_HOST", "")
+    if ct_host in ("0.0.0.0", "::"):
         # LAN mode (run.py with CT_HOST=0.0.0.0): trust this computer's own
-        # network addresses so Wi-Fi/Ethernet clients can reach the app.
-        for ip in lan_ipv4_addresses():
-            if ip not in trusted_hosts:
-                trusted_hosts.append(ip)
+        # network addresses (and name) so Wi-Fi/Ethernet clients can reach it.
+        candidates = list(lan_ipv4_addresses())
+        try:
+            candidates.append(socket.gethostname())
+        except OSError:
+            pass
+    elif ct_host and ct_host not in ("127.0.0.1", "localhost", "::1"):
+        # Pinned to one WLAN/Ethernet address (or a computer name): trust it.
+        candidates = [ct_host]
+    else:
+        candidates = []
+    for host_name in candidates:
+        if host_name and host_name not in trusted_hosts:
+            trusted_hosts.append(host_name)
 
     app = Flask(__name__)
     app.config.update(

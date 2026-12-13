@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tracker import backup, create_app
+from tracker import backup, create_app, lan_ipv4_addresses
 
 PASSWORD = "correct-horse-battery"
 
@@ -650,6 +650,19 @@ def test_username_with_spaces_or_accents_is_accepted(app, admin):
         post(client, "/register", {"full_name": "Bad", "username": bad,
                                    "password": PASSWORD, "role": "admin"})
         assert rows(app, "SELECT id FROM users WHERE username = ?", bad) == []
+
+
+def test_pinned_or_wildcard_lan_host_is_trusted(tmp_path, monkeypatch):
+    monkeypatch.setenv("CT_HOST", "10.11.12.13")
+    pinned = create_app(tmp_path / "pinned", testing=True)
+    assert "10.11.12.13" in pinned.config["TRUSTED_HOSTS"]   # one WLAN/Ethernet address
+    monkeypatch.setenv("CT_HOST", "0.0.0.0")
+    wildcard = create_app(tmp_path / "wild", testing=True)
+    for ip in lan_ipv4_addresses():
+        assert ip in wildcard.config["TRUSTED_HOSTS"]
+    monkeypatch.delenv("CT_HOST")
+    plain = create_app(tmp_path / "plain", testing=True)
+    assert "10.11.12.13" not in plain.config["TRUSTED_HOSTS"]
 
 
 def test_review_from_contributions_and_notification_bell(app, admin):

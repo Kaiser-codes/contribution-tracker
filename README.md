@@ -88,6 +88,15 @@ CMD: `set CT_HOST=0.0.0.0 && .venv\Scripts\python run.py` — macOS/Linux: `CT_H
 
 It prints addresses like `http://192.168.1.20:5000`; open that on any device on the same network.
 
+To pin the app to **one** interface instead of all of them (e.g. only your Ethernet or only
+your WLAN address), set `CT_HOST` to that address — find yours with `ipconfig` (Windows) or
+from the list printed in `0.0.0.0` mode:
+
+    CT_HOST=192.168.1.20 python run.py
+
+Only that address will serve the page. A made-up name like `http://contribution.local:5000`
+also works if you add it to `CT_HOSTS` and to the hosts file / DNS of each device.
+
 - Windows Firewall may ask to allow Python — allow it on **Private** networks only.
 - This computer must stay on with the server running; everyone shares the same `tracker.db`.
   Closing the terminal stops access for everyone.
