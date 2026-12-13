@@ -560,6 +560,12 @@ def test_admin_can_remove_contributor_from_project(app, admin):
     response = post(admin, f"/admin/projects/{a}/members/{member}/remove")
     assert response.status_code == 302 and f"/admin/projects/{a}/members" in response.location
     assert rows(app, "SELECT membership_status FROM project_members")[0][0] == "removed"
+    # A refreshed list no longer shows them; ?show=removed still does (to reinstate).
+    default = admin.get(f"/admin/projects/{a}/members").get_data(as_text=True)
+    assert f"/admin/projects/{a}/members/{member}" not in default
+    assert "Show removed contributors (1)" in default
+    shown = admin.get(f"/admin/projects/{a}/members?show=removed").get_data(as_text=True)
+    assert f"/admin/projects/{a}/members/{member}" in shown and ">Removed<" in shown
     # Their recorded history is untouched, but project access is gone.
     assert rows(app, "SELECT COUNT(*) FROM contributions") == [(1,)]
     assert sam.get(f"/me/projects/{a}").status_code == 404

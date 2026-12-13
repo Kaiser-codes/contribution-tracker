@@ -156,10 +156,18 @@ def members(project_id):
     if request.method == "POST":
         add_member(project_id, request.form)
         return done("Contributor added.", "admin.members", project_id=project_id)
+    # Removed contributors drop off the roster as soon as the list is
+    # (re)loaded; ?show=removed brings them back so an admin can still
+    # open their page and reinstate them.
+    show_removed = request.args.get("show") == "removed"
+    removed_count = db.one("""SELECT COUNT(*) AS n FROM project_members
+        WHERE project_id = ? AND membership_status = 'removed'""", (project_id,))["n"]
     rows = db.query("""SELECT m.*, pe.full_name, pe.email, pe.username, pe.user_id, pe.id AS person_id,
           (SELECT COUNT(*) FROM contributions c WHERE c.member_id = m.id AND c.deleted_at IS NULL) AS entries
         FROM project_members m JOIN contributors pe ON pe.id = m.contributor_id
-        WHERE m.project_id = ? ORDER BY m.membership_status, pe.full_name COLLATE NOCASE""", (project_id,))
+        WHERE m.project_id = ? AND (? OR m.membership_status != 'removed')
+        ORDER BY m.membership_status, pe.full_name COLLATE NOCASE""",
+                    (project_id, 1 if show_removed else 0))
     # Existing people and approved accounts that are not already on this project.
     people = db.query("""SELECT id, full_name, email FROM contributors WHERE id NOT IN
         (SELECT contributor_id FROM project_members WHERE project_id = ?) ORDER BY full_name""", (project_id,))
@@ -167,7 +175,8 @@ def members(project_id):
         AND account_status='active' AND id NOT IN
         (SELECT user_id FROM contributors WHERE user_id IS NOT NULL) ORDER BY full_name""")
     return render_template("members.html", project=project_record, tab="members", members=rows,
-                           people=people, accounts=accounts)
+                           people=people, accounts=accounts,
+                           show_removed=show_removed, removed_count=removed_count)
 
 
 def add_member(project_id, form):
