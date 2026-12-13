@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Contribution Tracker{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body class="{{ 'admin' if g.user and g.user['role'] == 'admin' else 'member' }}">
+<a class="skip" href="#main">Skip to content</a>
+{% if g.user %}
+<nav class="side" aria-label="Main">
+  <strong class="brand">Contribution Tracker</strong>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
+  <div id="links">
+  {% macro link(endpoint, text) %}<a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ text }}</a>{% endmacro %}
+  {% if g.user['role'] == 'admin' %}
+    <small>Admin panel</small>
+    {{ link('admin.dashboard', 'Dashboard') }}
+    {{ link('admin.projects', 'Projects') }}
+    {{ link('admin.project_new', 'Create project') }}
+    {{ link('admin.contributions', 'Contributions') }}
+    {{ link('admin.pending', 'Pending submissions') }}
+    {{ link('admin.users', 'Users') }}
+    {{ link('admin.reports', 'Reports / export') }}
+    {{ link('admin.activity', 'Activity log') }}
+    {{ link('admin.settings', 'Settings / backup') }}
+  {% else %}
+    {{ link('member.dashboard', 'My dashboard') }}
+    {{ link('member.projects', 'My projects') }}
+    {{ link('member.contributions', 'My contributions') }}
+    {{ link('member.submit', 'Submit contribution') }}
+  {% endif %}
+    {{ link('auth.profile', 'Profile') }}
+    <form method="post" action="{{ url_for('auth.logout') }}">{% include 'csrf.html' %}<button class="linkish">Sign out</button></form>
+  </div>
+</nav>
+{% endif %}
+<main id="main" tabindex="-1">
+  <div id="messages" aria-live="polite">
+    {% for kind, message in get_flashed_messages(with_categories=true) %}
+      <p class="flash {{ kind }}">{{ message }}</p>
+    {% endfor %}
+  </div>
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block content %}{% include 'project_nav.html' %}
+<form method="post" class="card stack narrow">{% include 'csrf.html' %}<h2>Edit task</h2>
+  {% include 'task_fields.html' %}
+  {% if project.status != 'archived' %}<button class="primary">Save task</button>{% endif %}</form>
+{% endblock %}

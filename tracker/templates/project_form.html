@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}<h1>{{ 'Edit project' if project else 'Create project' }}</h1>
+<form method="post" class="card stack narrow">{% include 'csrf.html' %}
+  <label>Name<input name="name" required maxlength="120" value="{{ project.name if project }}"></label>
+  <label>Short description<textarea name="description" rows="3" maxlength="2000">{{ project.description if project }}</textarea></label>
+  <label>Start date<input type="date" name="start_date" value="{{ (project.start_date or '') if project }}"></label>
+  <label>Target date<input type="date" name="target_date" value="{{ (project.target_date or '') if project }}"></label>
+  {% if not project %}<label>Status<select name="status"><option value="planned">Planned</option><option value="active" selected>Active</option></select></label>{% endif %}
+  <button class="primary">Save project</button>
+</form>
+{% endblock %}

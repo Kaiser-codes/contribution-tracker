@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}<h1>My contributions</h1><p class="muted">Select a pending submission's title to edit it.</p>
+{{ ui.filters(projects=projects) }}{{ ui.entries(entries) }}
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card narrow"><h1>Forgot password</h1>
+<p>This local version does not send email.</p>
+<p><b>Contributors:</b> ask your administrator to set a temporary password (Users page).</p>
+<p><b>Administrator:</b> on the computer running the app, run <code>python manage.py reset-password YOUR_USERNAME</code>.</p>
+<p><a href="{{ url_for('auth.login') }}">Back to sign in</a></p></section>
+{% endblock %}

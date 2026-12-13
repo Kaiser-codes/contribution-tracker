@@ -1,0 +1,83 @@
+{% macro badge(value) %}<span class="badge {{ value }}">{{ label(value) }}</span>{% endmacro %}
+
+{% macro progress(p) %}
+<div class="progress"><progress max="100" value="{{ p.percent }}">{{ p.percent }}%</progress>
+<span>{{ p.percent }}% <small>({{ p.done }}/{{ p.total }} {{ p.basis }})</small></span></div>
+{% endmacro %}
+
+{% macro stat(number, text) %}<div class="stat"><b>{{ number }}</b><span>{{ text }}</span></div>{% endmacro %}
+
+{% macro bars(data, empty, named=true) %}
+  {% if data %}{% set top = data.values()|max %}
+  <ul class="bars">{% for key, n in data.items() %}
+    <li><span>{{ label(key) if named else key }}</span><progress max="{{ top }}" value="{{ n }}"></progress><b>{{ n }}</b></li>
+  {% endfor %}</ul>
+  {% else %}<p class="empty">{{ empty }}</p>{% endif %}
+{% endmacro %}
+
+{% macro options(values, selected) %}
+  {% for v in values %}<option value="{{ v }}" {% if v == selected %}selected{% endif %}>{{ label(v) }}</option>{% endfor %}
+{% endmacro %}
+
+{% macro filters(projects=None, people=None, review=false, search=true) %}
+<form class="filters" method="get">
+  {% if search %}<label>Search<input name="q" value="{{ request.args.q }}"></label>{% endif %}
+  {% if projects %}<label>Project<select name="project"><option value="">All</option>
+    {% for p in projects %}<option value="{{ p.id }}" {% if request.args.project == p.id|string %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>{% endif %}
+  {% if people %}<label>Contributor<select name="contributor"><option value="">All</option>
+    {% for p in people %}<option value="{{ p.id }}" {% if request.args.contributor == p.id|string %}selected{% endif %}>{{ p.full_name }} (#{{ p.id }})</option>{% endfor %}</select></label>{% endif %}
+  <label>Category<select name="category"><option value="">All</option>{{ options(CATEGORIES, request.args.category) }}</select></label>
+  <label>Status<select name="status"><option value="">All</option>{{ options(STATUSES, request.args.status) }}</select></label>
+  <label>From<input type="date" name="from" value="{{ request.args['from'] }}"></label>
+  <label>To<input type="date" name="to" value="{{ request.args.to }}"></label>
+  <button>Filter</button> <a href="{{ request.path }}">Clear</a>
+</form>
+{% endmacro %}
+
+{% macro entries(rows, admin=false, show_project=true, empty="No contributions match.") %}
+{% if rows %}
+<div class="scroll"><table class="sortable">
+<thead><tr><th>Done</th><th>Date</th><th>Contribution</th><th>Contributor</th>{% if show_project %}<th>Project</th>{% endif %}<th>Category</th><th>Status</th><th>Effort</th><th>Source</th></tr></thead>
+<tbody>
+{% for c in rows %}
+<tr>
+  <td>{% if admin %}
+    {% set locked = c.project_status == 'archived' or c.review_status in ('pending', 'rejected') %}
+    <input type="checkbox" class="toggle" aria-label="Completed: {{ c.title }}" {% if c.is_completed %}checked{% endif %} {% if locked %}disabled{% endif %}
+      data-url="{{ url_for('admin.contribution_toggle', project_id=c.project_id, entry_id=c.id) }}">
+  {% else %}<span aria-label="{{ 'Completed' if c.is_completed else 'Not completed' }}">{{ '✓' if c.is_completed else '–' }}</span>{% endif %}</td>
+  <td class="nowrap">{{ c.performed_at }}</td>
+  <td>{% if admin %}<a href="{{ url_for('admin.contribution_edit', project_id=c.project_id, entry_id=c.id) }}">{{ c.title }}</a>
+      {% elif c.review_status == 'pending' and c.source == 'user_submission' %}<a href="{{ url_for('member.submit', entry_id=c.id) }}">{{ c.title }}</a>
+      {% else %}<b>{{ c.title }}</b>{% endif %}
+      {% if c.description %}<div class="muted clip">{{ c.description }}</div>{% endif %}
+      {% if c.task_title %}<div class="muted">Task: {{ c.task_title }}</div>{% endif %}</td>
+  <td>{{ c.contributor_name }}</td>
+  {% if show_project %}<td>{{ c.project_name }}</td>{% endif %}
+  <td>{{ c.category }}</td>
+  <td><span class="badge status {{ c.status }}">{{ label(c.status) }}</span>{% if c.review_status in ('pending','rejected') %} <small>review: {{ label(c.review_status)|lower }}</small>{% endif %}</td>
+  <td>{% if c.effort_value is not none %}{{ '%g'|format(c.effort_value) }} {{ c.effort_unit }}{% endif %}</td>
+  <td>{{ label(c.source) }}<div class="muted">{{ c.recorded_by }}<br>recorded {{ c.created_at[:10] }}</div></td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}<p class="empty">{{ empty }}</p>{% endif %}
+{% endmacro %}
+
+{% macro leaderboard(s) %}
+{% if s.leaderboard %}
+<div class="scroll"><table class="sortable">
+<thead><tr><th>Contributor</th><th>Completed</th><th>In progress</th><th>Hours</th><th>Points</th><th>Tasks done</th><th>Categories</th><th>Last activity</th><th>Indicator</th></tr></thead>
+<tbody>{% for p in s.leaderboard %}<tr><td>{{ p.name }} <small class="muted">#{{ p.id }}</small></td><td>{{ p.completed }}</td><td>{{ p.in_progress }}</td>
+<td>{{ '%g'|format(p.hours) }}</td><td>{{ '%g'|format(p.points) }}</td><td>{{ p.tasks_done }}</td><td>{{ p.categories }}</td><td class="nowrap">{{ p.last_activity }}</td><td><b>{{ '%g'|format(p.score) }}</b></td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="muted">Indicator = completed × {{ '%g'|format(s.weights.weight_completed) }} + points × {{ '%g'|format(s.weights.weight_points) }} + hours × {{ '%g'|format(s.weights.weight_hours) }} + tasks done × {{ '%g'|format(s.weights.weight_task) }}.
+It is a tracking indicator, not a measure of a person's worth or overall effort. Change the weights in Settings.</p>
+{% else %}<p class="empty">No contributions yet, so there is nothing to compare.</p>{% endif %}
+{% endmacro %}
+
+{% macro activity(rows) %}
+{% if rows %}<ul class="feed">{% for a in rows %}<li><time>{{ a.created_at }} UTC</time> {{ a.summary }}
+<span class="muted">· {{ a.actor or 'system' }}{% if a.project_name %} · {{ a.project_name }}{% endif %}</span></li>{% endfor %}</ul>
+{% else %}<p class="empty">No activity yet.</p>{% endif %}
+{% endmacro %}

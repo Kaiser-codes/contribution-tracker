@@ -1,0 +1,328 @@
+"""Covers the data and permission rules in section 16 of the spec."""
+import csv
+import io
+import os
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from tracker import backup, create_app
+
+PASSWORD = "correct-horse-battery"
+
+
+def token(client):
+    with client.session_transaction() as session:
+        return session.setdefault("csrf", "test-token")
+
+
+def post(client, url, data=None, **kwargs):
+    return client.post(url, data={**(data or {}), "csrf_token": token(client)}, **kwargs)
+
+
+def rows(app, sql, *params):
+    connection = sqlite3.connect(app.config["DATABASE"])
+    try:
+        return connection.execute(sql, params).fetchall()
+    finally:
+        connection.close()
+
+
+@pytest.fixture
+def app(tmp_path):
+    return create_app(tmp_path, testing=True)
+
+
+@pytest.fixture
+def admin(app):
+    client = app.test_client()
+    post(client, "/setup", {"full_name": "Admin", "username": "admin", "password": PASSWORD})
+    return client
+
+
+def new_project(admin, name):
+    response = post(admin, "/admin/projects/new", {"name": name, "status": "active"})
+    return int(response.location.split("/")[-2])
+
+
+def add_member(app, admin, project, **person):
+    post(admin, f"/admin/projects/{project}/members", {"source": "", **person})
+    return rows(app, "SELECT MAX(id) FROM project_members WHERE project_id = ?", project)[0][0]
+
+
+def entry_data(member, title="Work", **extra):
+    return {"member_id": member, "title": title, "category": "Design", "status": "in_progress",
+            "performed_at": "2026-12-01", "description": "Did a thing", **extra}
+
+
+def add_entry(app, admin, project, member, title="Work", **extra):
+    post(admin, f"/admin/projects/{project}/contributions/new", entry_data(member, title, **extra))
+    return rows(app, "SELECT MAX(id) FROM contributions")[0][0]
+
+
+def register(app, admin, username="sam", approve=True):
+    client = app.test_client()
+    post(client, "/register", {"full_name": username.title(), "username": username,
+                               "password": PASSWORD, "role": "admin"})
+    user_id = rows(app, "SELECT id FROM users WHERE username = ?", username)[0][0]
+    if approve:
+        post(admin, f"/admin/users/{user_id}", {"action": "approve"})
+        post(client, "/login", {"username": username, "password": PASSWORD})
+    return client, user_id
+
+
+def test_setup_only_once_and_password_hashed(app, admin):
+    assert app.test_client().get("/setup").status_code == 404
+    assert rows(app, "SELECT password_hash FROM users")[0][0].startswith("$argon2id$")
+
+
+def test_setup_refused_from_another_computer(app):
+    response = app.test_client().get("/setup", environ_base={"REMOTE_ADDR": "10.0.0.5"})
+    assert response.status_code == 403
+
+
+def test_projects_are_independent(app, admin):
+    a, b = new_project(admin, "Alpha"), new_project(admin, "Beta")
+    ma = add_member(app, admin, a, full_name="Pat")
+    add_entry(app, admin, a, ma, "Alpha work", is_completed="1")
+    before = rows(app, "SELECT * FROM projects WHERE id = ?", a)
+    person = rows(app, "SELECT contributor_id FROM project_members WHERE id = ?", ma)[0][0]
+    mb = add_member(app, admin, b, source=f"person:{person}")      # same person, second project
+    add_entry(app, admin, b, mb, "Beta work")
+    assert rows(app, "SELECT * FROM projects WHERE id = ?", a) == before     # Alpha untouched
+    assert rows(app, "SELECT title FROM contributions WHERE project_id = ?", a) == [("Alpha work",)]
+    assert rows(app, "SELECT project_id, member_id FROM contributions WHERE title='Beta work'") == [(b, mb)]
+    page_b = admin.get(f"/admin/projects/{b}/contributions").get_data(as_text=True)
+    assert "Beta work" in page_b and "Alpha work" not in page_b
+    with app.test_request_context():
+        from tracker import stats
+        assert stats.summary({"project": a})["leaderboard"][0]["completed"] == 1
+        assert stats.summary({"project": b})["leaderboard"][0]["completed"] == 0
+
+
+def test_cross_project_ids_are_rejected(app, admin):
+    a, b = new_project(admin, "Alpha"), new_project(admin, "Beta")
+    ma = add_member(app, admin, a, full_name="Pat")
+    response = post(admin, f"/admin/projects/{b}/contributions/new", entry_data(ma))
+    assert response.status_code == 404
+    entry = add_entry(app, admin, a, ma)
+    assert post(admin, f"/admin/projects/{b}/contributions/{entry}/toggle",
+                {"completed": "1"}).status_code == 404
+
+
+def test_duplicate_membership_prevented(app, admin):
+    a = new_project(admin, "Alpha")
+    add_member(app, admin, a, full_name="Pat", email="pat@example.com")
+    person = rows(app, "SELECT id FROM contributors")[0][0]
+    add_member(app, admin, a, source=f"person:{person}")
+    add_member(app, admin, a, full_name="Pat")                      # same name, not confirmed
+    add_member(app, admin, a, full_name="Other", email="PAT@example.com")
+    assert rows(app, "SELECT COUNT(*) FROM project_members") == [(1,)]
+    add_member(app, admin, a, full_name="Pat", different_person="yes")
+    assert rows(app, "SELECT COUNT(*) FROM contributors") == [(2,)]
+
+
+def test_completion_persists_after_restart(app, admin, tmp_path):
+    a = new_project(admin, "Alpha")
+    entry = add_entry(app, admin, a, add_member(app, admin, a, full_name="Pat"))
+    response = post(admin, f"/admin/projects/{a}/contributions/{entry}/toggle", {"completed": "1"},
+                    headers={"X-Requested-With": "fetch"})
+    assert response.json == {"ok": True, "status": "completed", "label": "Completed"}
+    restarted = create_app(tmp_path, testing=True)
+    assert rows(restarted, "SELECT is_completed, status, description, performed_at FROM contributions") == [
+        (1, "completed", "Did a thing", "2026-12-01")]
+    client = restarted.test_client()
+    post(client, "/login", {"username": "admin", "password": PASSWORD})
+    assert "Work" in client.get(f"/admin/projects/{a}/contributions").get_data(as_text=True)
+
+
+def test_archive_keeps_history_and_is_read_only(app, admin):
+    a = new_project(admin, "Alpha")
+    member = add_member(app, admin, a, full_name="Pat")
+    entry = add_entry(app, admin, a, member)
+    post(admin, f"/admin/projects/{a}/status", {"status": "archived"})
+    post(admin, f"/admin/projects/{a}/contributions/{entry}/toggle", {"completed": "1"})
+    add_entry(app, admin, a, member, "Too late")
+    assert rows(app, "SELECT title, is_completed FROM contributions") == [("Work", 0)]
+    assert "Work" in admin.get(f"/admin/projects/{a}/contributions").get_data(as_text=True)
+    post(admin, f"/admin/projects/{a}/status", {"status": "active"})       # no confirmation
+    assert rows(app, "SELECT status FROM projects") == [("archived",)]
+    post(admin, f"/admin/projects/{a}/status", {"status": "active", "confirm": "yes"})
+    assert rows(app, "SELECT status FROM projects") == [("active",)]
+
+
+def test_regular_user_blocked_from_every_admin_route(app, admin):
+    a = new_project(admin, "Alpha")
+    client, user_id = register(app, admin)
+    assert rows(app, "SELECT role FROM users WHERE id = ?", user_id) == [("contributor",)]
+    checked = 0
+    for rule in app.url_map.iter_rules():
+        if not rule.rule.startswith("/admin"):
+            continue
+        url = (rule.rule.replace("<int:project_id>", str(a)).replace("<kind>", "summary")
+               .replace("<int:member_id>", "1").replace("<int:task_id>", "1")
+               .replace("<int:entry_id>", "1").replace("<int:user_id>", "1"))
+        for method in rule.methods & {"GET", "POST"}:
+            response = client.get(url) if method == "GET" else post(client, url)
+            assert response.status_code == 403, (method, url)
+            anonymous = app.test_client()
+            response = anonymous.get(url) if method == "GET" else post(anonymous, url)
+            assert response.status_code == 302 and "/login" in response.location
+            checked += 1
+    assert checked > 30
+
+
+def test_user_cannot_see_others_records(app, admin):
+    a, b = new_project(admin, "Alpha"), new_project(admin, "Secret")
+    sam, sam_id = register(app, admin, "sam")
+    add_member(app, admin, a, source=f"user:{sam_id}")
+    other = add_member(app, admin, a, full_name="Olive")
+    add_entry(app, admin, a, other, "Olive private work")
+    add_entry(app, admin, b, add_member(app, admin, b, full_name="Zed"), "Secret work")
+    assert sam.get(f"/me/projects/{b}").status_code == 404
+    assert "Olive private work" not in sam.get(f"/me/projects/{a}").get_data(as_text=True)
+    mine = sam.get(f"/me/contributions?contributor=2&project={b}").get_data(as_text=True)
+    assert "Secret work" not in mine and "Olive private work" not in mine
+    assert sam.get("/me/submit/1").status_code == 404
+
+
+def test_submission_review_flow(app, admin):
+    a = new_project(admin, "Alpha")
+    sam, sam_id = register(app, admin, "sam")
+    member = add_member(app, admin, a, source=f"user:{sam_id}")
+    post(sam, "/me/submit", {**entry_data(member, "Sam did it"), "project_id": a,
+                             "status": "completed", "is_completed": "1"})
+    query = "SELECT id, source, review_status, is_completed FROM contributions"
+    entry, source, review, completed = rows(app, query)[0]
+    assert (source, review, completed) == ("user_submission", "pending", 0)
+    post(admin, f"/admin/projects/{a}/contributions/{entry}/toggle", {"completed": "1"})
+    assert rows(app, query)[0][3] == 0
+    post(admin, f"/admin/pending/{entry}", {"decision": "approve_complete"})
+    assert rows(app, query)[0][2:] == ("approved", 1)
+
+
+def test_pending_and_deactivated_accounts(app, admin):
+    client, user_id = register(app, admin, "newbie", approve=False)
+    assert post(client, "/login", {"username": "newbie", "password": PASSWORD}).status_code == 403
+    post(admin, f"/admin/users/{user_id}", {"action": "approve"})
+    post(client, "/login", {"username": "newbie", "password": PASSWORD})
+    assert client.get("/me/").status_code == 200
+    post(admin, f"/admin/users/{user_id}", {"action": "deactivate"})
+    assert client.get("/me/").status_code == 302
+
+
+def test_invitation_code_links_history(app, admin):
+    a = new_project(admin, "Alpha")
+    member = add_member(app, admin, a, full_name="Ivy")
+    add_entry(app, admin, a, member, "Ivy old work")
+    post(admin, f"/admin/projects/{a}/members/{member}", {"action": "invite"})
+    code = rows(app, "SELECT invite_code FROM contributors")[0][0]
+    client = app.test_client()
+    post(client, "/register", {"full_name": "Ivy", "username": "ivy", "password": PASSWORD,
+                               "invite_code": code})
+    post(client, "/login", {"username": "ivy", "password": PASSWORD})
+    assert "Ivy old work" in client.get("/me/contributions").get_data(as_text=True)
+
+
+def test_csrf_rate_limit_and_host_check(app, admin):
+    assert admin.post("/admin/projects/new", data={"name": "x", "status": "active"}).status_code == 400
+    assert admin.get("/", headers={"Host": "evil.example"}).status_code == 400
+    client = app.test_client()
+    for _ in range(5):
+        assert post(client, "/login", {"username": "admin", "password": "nope"}).status_code == 401
+    assert post(client, "/login", {"username": "admin", "password": PASSWORD}).status_code == 429
+
+
+def test_edit_and_delete_keep_audit_trail(app, admin):
+    a = new_project(admin, "Alpha")
+    member = add_member(app, admin, a, full_name="Pat")
+    entry = add_entry(app, admin, a, member, "Old title")
+    post(admin, f"/admin/projects/{a}/contributions/{entry}", entry_data(member, "New title"))
+    assert "Old title → New title" in admin.get(f"/admin/projects/{a}/contributions/{entry}").get_data(as_text=True)
+    post(admin, f"/admin/projects/{a}/contributions/{entry}/delete")
+    assert rows(app, "SELECT COUNT(*) FROM contributions WHERE deleted_at IS NOT NULL") == [(1,)]
+    assert "New title" not in admin.get(f"/admin/projects/{a}/contributions").get_data(as_text=True)
+
+
+def test_csv_matches_database(app, admin):
+    a = new_project(admin, "Alpha")
+    member = add_member(app, admin, a, full_name="Pat")
+    add_entry(app, admin, a, member, "=HYPERLINK(1)", effort_value="3", effort_unit="hours")
+    add_entry(app, admin, a, member, "Second")
+    text = admin.get(f"/admin/projects/{a}/export/contributions.csv").get_data(as_text=True)
+    exported = list(csv.DictReader(io.StringIO(text.lstrip("﻿"))))
+    assert sorted(int(r["id"]) for r in exported) == [r[0] for r in rows(app, "SELECT id FROM contributions")]
+    assert {r["title"] for r in exported} == {"'=HYPERLINK(1)", "Second"}
+    for kind in ("summary", "contributors"):
+        assert "Pat" in admin.get(f"/admin/projects/{a}/export/{kind}.csv").get_data(as_text=True)
+
+
+def test_backup_and_restore(app, admin, tmp_path):
+    new_project(admin, "Keep me")
+    response = post(admin, "/admin/backup")
+    saved = tmp_path / "download.db"
+    saved.write_bytes(response.data)
+    new_project(admin, "Made later")
+    safety = backup.restore(saved, app.config["DATABASE"])
+    assert rows(app, "SELECT name FROM projects") == [("Keep me",)]
+    assert safety.exists()
+    junk = tmp_path / "junk.db"
+    junk.write_text("not a database")
+    with pytest.raises(ValueError):
+        backup.restore(junk, app.config["DATABASE"])
+    assert rows(app, "SELECT name FROM projects") == [("Keep me",)]
+
+
+def test_every_page_renders(app, admin):
+    a = new_project(admin, "Alpha")
+    member = add_member(app, admin, a, full_name="Pat")
+    post(admin, f"/admin/projects/{a}/tasks", {"title": "T", "status": "done", "assignees": str(member)})
+    add_entry(app, admin, a, member, task_id="1", is_completed="1")
+    for url in ["/admin/", "/admin/?project=1&from=2026-01-01", "/admin/projects", "/admin/projects?q=zzz",
+                "/admin/projects/new", "/admin/projects/1", "/admin/projects/1/edit",
+                "/admin/projects/1/members", f"/admin/projects/1/members/{member}",
+                "/admin/projects/1/tasks", "/admin/projects/1/tasks/1", "/admin/projects/1/contributions",
+                "/admin/projects/1/contributions/new", "/admin/projects/1/contributions/1",
+                "/admin/contributions?q=Work", "/admin/pending", "/admin/users", "/admin/reports",
+                "/admin/activity", "/admin/settings", "/profile", "/forgot-password"]:
+        assert admin.get(url).status_code == 200, url
+    post(admin, "/admin/settings", {"weight_completed": "1", "weight_points": "1",
+                                    "weight_hours": "0.5", "weight_task": "2",
+                                    "allow_submissions": "on", "require_approval": "on"})
+    assert rows(app, "SELECT value FROM settings WHERE key='weight_hours'") == [("0.5",)]
+    sam, sam_id = register(app, admin)
+    add_member(app, admin, a, source=f"user:{sam_id}")
+    for url in ["/me/", "/me/projects", "/me/projects/1", "/me/contributions", "/me/submit",
+                "/me/submit?project_id=1"]:
+        assert sam.get(url).status_code == 200, url
+
+
+def test_editing_keeps_removed_member_and_status_choice(app, admin):
+    a = new_project(admin, "Alpha")
+    gone = add_member(app, admin, a, full_name="Zoe")
+    add_member(app, admin, a, full_name="Abe")
+    entry = add_entry(app, admin, a, gone)
+    post(admin, f"/admin/projects/{a}/members/{gone}",
+         {"full_name": "Zoe", "membership_status": "removed"})
+    page = admin.get(f"/admin/projects/{a}/contributions/{entry}").get_data(as_text=True)
+    assert f'value="{gone}" selected' in page
+    post(admin, f"/admin/projects/{a}/contributions/{entry}", entry_data(gone, status="completed"))
+    assert rows(app, "SELECT member_id, is_completed FROM contributions") == [(gone, 1)]
+
+
+def test_command_line_demo_add_and_remove(app, admin, tmp_path):
+    env = {**os.environ, "CT_DATA_DIR": str(tmp_path)}
+    manage = Path(__file__).resolve().parents[1] / "manage.py"
+    new_project(admin, "Real")
+    for command in ("seed-demo", "remove-demo"):
+        subprocess.run([sys.executable, manage, command], env=env, check=True, capture_output=True)
+    assert rows(app, "SELECT name FROM projects") == [("Real",)]
+    assert rows(app, "SELECT COUNT(*) FROM contributions") == [(0,)]
+    copy = subprocess.run([sys.executable, manage, "backup"], env=env, check=True,
+                          capture_output=True, text=True).stdout.strip()
+    subprocess.run([sys.executable, manage, "restore", copy], env=env, input="RESTORE\n",
+                   check=True, capture_output=True, text=True)
+    assert rows(app, "SELECT name FROM projects") == [("Real",)]

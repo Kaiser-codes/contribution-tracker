@@ -1,0 +1,6 @@
+<label>Title<input name="title" required maxlength="200" value="{{ task.title if task }}"></label>
+<label>Description<textarea name="description" rows="3">{{ task.description if task }}</textarea></label>
+<label>Status<select name="status">{% for s in ['todo','in_progress','done','cancelled'] %}<option value="{{ s }}" {% if task and task.status == s %}selected{% endif %}>{{ label(s) }}</option>{% endfor %}</select></label>
+<label>Due date<input type="date" name="due_date" value="{{ (task.due_date or '') if task }}"></label>
+<fieldset><legend>Assigned to</legend>{% for m in members %}<label class="check"><input type="checkbox" name="assignees" value="{{ m.id }}" {% if m.id|string in current %}checked{% endif %}> {{ m.full_name }}</label>{% else %}<p class="muted">Add contributors first.</p>{% endfor %}</fieldset>
+<label class="check"><input type="checkbox" name="visible_to_members" value="1" {% if not task or task.visible_to_members %}checked{% endif %}> Visible to project members</label>

@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block content %}<h1>Settings and backup</h1>
+<div class="grid two">
+<form method="post" class="card stack">{% include 'csrf.html' %}<h2>Accounts</h2>
+  <label class="check"><input type="checkbox" name="require_approval" {% if require_approval %}checked{% endif %}> New accounts need approval</label>
+  <label class="check"><input type="checkbox" name="allow_submissions" {% if allow_submissions %}checked{% endif %}> Contributors can submit work</label>
+  <h2>Leaderboard weights</h2>
+  {% for key, text in [('weight_completed','Per completed contribution'),('weight_points','Per effort point'),('weight_hours','Per effort hour'),('weight_task','Per task done')] %}
+  <label>{{ text }}<input type="number" name="{{ key }}" min="0" max="1000" step="any" value="{{ '%g'|format(weights[key]) }}" required></label>{% endfor %}
+  <button class="primary">Save settings</button></form>
+<section class="card"><h2>Database backup</h2>
+  <p>Your data is stored in:<br><code>{{ database }}</code></p>
+  <form method="post" action="{{ url_for('admin.download_backup') }}">{% include 'csrf.html' %}<button class="primary">Download backup</button></form>
+  <h3>Restore</h3><p>Restoring <b>replaces all current data</b>. Stop the app, then run:</p>
+  <p><code>python manage.py restore path/to/backup.db</code></p>
+  <p class="muted">A safety copy of the current data is made first. A backup contains password hashes, so keep it private.</p></section>
+</div>
+{% endblock %}

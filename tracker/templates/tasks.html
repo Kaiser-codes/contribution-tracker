@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}{% include 'project_nav.html' %}
+{% if tasks %}<div class="scroll"><table class="sortable">
+<thead><tr><th>Done</th><th>Task</th><th>Assigned to</th><th>Due</th><th>Status</th><th>Visible to members</th></tr></thead>
+<tbody>{% for t in tasks %}<tr>
+  <td><input type="checkbox" class="toggle" data-reload aria-label="Done: {{ t.title }}" {% if t.status == 'done' %}checked{% endif %} {% if project.status == 'archived' %}disabled{% endif %}
+    data-url="{{ url_for('admin.task_toggle', project_id=project.id, task_id=t.id) }}"></td>
+  <td><a href="{{ url_for('admin.task_edit', project_id=project.id, task_id=t.id) }}">{{ t.title }}</a></td>
+  <td>{{ t.assignees or '—' }}</td><td>{{ t.due_date or '—' }}</td><td>{{ ui.badge(t.status) }}</td><td>{{ 'Yes' if t.visible_to_members else 'No' }}</td></tr>{% endfor %}</tbody>
+</table></div>{% else %}<p class="empty">No tasks yet. Tasks are what the project needs done; contributions are what people actually did.</p>{% endif %}
+{% if project.status != 'archived' %}
+<form method="post" class="card stack narrow">{% include 'csrf.html' %}<h2>Add task</h2>
+  {% set task = none %}{% set current = [] %}{% include 'task_fields.html' %}
+  <button class="primary">Add task</button></form>{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}
+<header class="title"><h1>Projects</h1><a class="button primary" href="{{ url_for('admin.project_new') }}">Create project</a></header>
+<form class="filters" method="get">
+  <label>Search<input name="q" value="{{ request.args.q }}"></label>
+  <label>Status<select name="status"><option value="">All</option>{{ ui.options(['active','planned','completed','archived'], request.args.status) }}</select></label>
+  <button>Filter</button> <a href="{{ url_for('admin.projects') }}">Clear</a>
+</form>
+{% for status, rows in groups %}
+  <h2>{{ label(status) }}</h2>
+  <div class="grid three">{% for p, pr in rows %}
+    <article class="card">
+      <h3><a href="{{ url_for('admin.project', project_id=p.id) }}">{{ p.name }}</a></h3>
+      {{ ui.badge(p.status) }}
+      <p class="muted clip">{{ p.description or 'No description' }}</p>
+      {{ ui.progress(pr) }}
+      <p class="muted">{{ p.members }} contributor(s)<br>Start {{ p.start_date or '—' }} · Target {{ p.target_date or '—' }}<br>Updated {{ p.updated_at[:10] }}</p>
+    </article>
+  {% endfor %}</div>
+{% else %}<p class="empty">No projects match.</p>{% endfor %}
+{% endblock %}

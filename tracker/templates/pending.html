@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}<h1>Pending submissions</h1>
+{% for c in entries %}
+<article class="card"><h2>{{ c.title }}</h2>
+  <p class="muted">Submitted by {{ c.contributor_name }} · {{ c.project_name }} · {{ c.category }} · {{ c.performed_at }}{% if c.effort_value is not none %} · {{ '%g'|format(c.effort_value) }} {{ c.effort_unit }}{% endif %} · {{ label(c.status) }}</p>
+  <p class="wrap">{{ c.description }}</p>{% if c.evidence %}<p>Evidence: {{ c.evidence }}</p>{% endif %}
+  {% if c.project_status == 'archived' %}<p class="muted">Project is archived. Reopen it to review.</p>{% else %}
+  <form method="post" action="{{ url_for('admin.review', entry_id=c.id) }}" class="actions">{% include 'csrf.html' %}
+    <button class="primary" name="decision" value="approve_complete">Approve as completed</button>
+    <button name="decision" value="approve">Approve, still in progress</button>
+    <button name="decision" value="revise">Ask for revision</button>
+    <button class="danger" name="decision" value="reject">Reject</button></form>{% endif %}
+</article>
+{% else %}<p class="empty">Nothing is waiting for review.</p>{% endfor %}
+{% endblock %}

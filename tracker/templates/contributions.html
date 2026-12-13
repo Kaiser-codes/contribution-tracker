@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}
+{% if project %}{% include 'project_nav.html' %}
+  {% if project.status != 'archived' %}<p><a class="button primary" href="{{ url_for('admin.contribution_new', project_id=project.id) }}">Add contribution</a></p>{% endif %}
+{% else %}<h1>Contribution manager</h1><p class="muted">To add an entry, open a project and choose "Add contribution".</p>{% endif %}
+{{ ui.filters(projects=projects, people=people) }}
+{{ ui.entries(entries, admin=true, show_project=not project) }}
+{% endblock %}

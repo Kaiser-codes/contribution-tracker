@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}{% include 'project_nav.html' %}
+<form method="post" class="card stack narrow">{% include 'csrf.html' %}<h2>{{ 'Edit contribution' if entry else 'Add contribution' }}</h2>
+  {% if entry %}<p class="muted">{{ label(entry.source) }} · review: {{ label(entry.review_status)|lower }} · created {{ entry.created_at }} · updated {{ entry.updated_at }} (UTC)</p>{% endif %}
+  <label>Contributor<select name="member_id" required>{% for m in members %}<option value="{{ m.id }}" {% if (entry and entry.member_id == m.id) or request.args.member == m.id|string %}selected{% endif %}>{{ m.full_name }} (#{{ m.id }})</option>{% endfor %}</select></label>
+  {% if not members %}<p class="flash warn">Add a contributor to this project first.</p>{% endif %}
+  <label class="check big"><input type="checkbox" name="is_completed" value="1" {% if entry and entry.is_completed %}checked{% endif %}> Completed</label>
+  <label>Status (ticking "Completed" overrides this)<select name="status">{{ ui.options(STATUSES, entry.status if entry else 'in_progress') }}</select></label>
+  {% include 'contribution_fields.html' %}
+  {% if project.status != 'archived' %}<button class="primary">Save contribution</button>{% endif %}
+</form>
+{% if entry %}
+  {% if project.status != 'archived' %}<form method="post" action="{{ url_for('admin.contribution_delete', project_id=project.id, entry_id=entry.id) }}" data-confirm="Delete this entry? It leaves all statistics. A record stays in the activity log.">{% include 'csrf.html' %}<button class="danger">Delete entry</button></form>{% endif %}
+  <section class="card"><h2>Audit history</h2><ul class="feed">{% for row, details in history %}<li><time>{{ row.created_at }} UTC</time> {{ row.summary }} <span class="muted">· {{ row.actor }}</span>
+    {% for field, pair in details.items() if pair is not string and pair|length == 2 %}<div class="muted">{{ field }}: {{ pair[0] }} → {{ pair[1] }}</div>{% endfor %}</li>{% endfor %}</ul></section>
+{% endif %}
+{% endblock %}

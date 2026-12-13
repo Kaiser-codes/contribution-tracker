@@ -1,0 +1,23 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}{% include 'project_nav.html' %}
+<h2>{{ person.full_name }} <small class="muted">contributor #{{ person.id }}</small></h2>
+<div class="grid two">
+<form method="post" class="card stack">{% include 'csrf.html' %}
+  <label>Display name<input name="full_name" value="{{ person.full_name }}" required></label>
+  <label>Role in this project<input name="project_role" value="{{ membership.project_role }}"></label>
+  <label>Responsibilities<textarea name="responsibilities" rows="3">{{ membership.responsibilities }}</textarea></label>
+  <label>Notes (admins only)<textarea name="notes" rows="2">{{ membership.notes }}</textarea></label>
+  <label>Membership<select name="membership_status">{{ ui.options(['active','inactive','removed'], membership.membership_status) }}</select></label>
+  <p class="muted">"Removed" takes them off the roster. Their history stays.</p>
+  {% if project.status != 'archived' %}<button class="primary">Save</button>{% endif %}
+</form>
+<section class="card"><h3>Account</h3>
+  {% if person.user_id %}<p>Linked to a registered account.</p>
+  {% else %}<p>No account yet.</p>
+    {% if person.invite_code %}<p>Invitation code: <code>{{ person.invite_code }}</code><br><span class="muted">Give it to this person only. They enter it when registering. It works once.</span></p>{% endif %}
+    {% if project.status != 'archived' %}<form method="post">{% include 'csrf.html' %}<input type="hidden" name="action" value="invite"><button>{{ 'New' if person.invite_code else 'Create' }} invitation code</button></form>{% endif %}
+  {% endif %}
+</section>
+</div>
+<section class="card"><h2>Contribution history in this project</h2>{% if project.status != 'archived' and membership.membership_status != 'removed' %}<p><a class="button primary" href="{{ url_for('admin.contribution_new', project_id=project.id, member=membership.id) }}">Add contribution</a></p>{% endif %}{{ ui.entries(history, admin=true, show_project=false, empty='Nothing recorded yet.') }}</section>
+{% endblock %}

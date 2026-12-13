@@ -1,0 +1,30 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}{% include 'project_nav.html' %}
+<p>{{ project.description }}</p>
+<p class="muted">Start {{ project.start_date or '—' }} · Target {{ project.target_date or '—' }}</p>
+<div class="actions">
+  {% if project.status != 'archived' %}<a class="button primary" href="{{ url_for('admin.contribution_new', project_id=project.id) }}">Add contribution</a>
+  <a class="button" href="{{ url_for('admin.project_edit', project_id=project.id) }}">Edit project</a>{% endif %}
+  {% set moves = {'planned': [('active','Start project'),('archived','Archive')],
+                  'active': [('completed','Mark completed'),('archived','Archive'),('planned','Back to planned')],
+                  'completed': [('active','Reopen'),('archived','Archive')],
+                  'archived': [('active','Reopen')]} %}
+  {% for target, text in moves[project.status] %}
+    <form method="post" action="{{ url_for('admin.project_status', project_id=project.id) }}"
+      {% if target in ('archived','completed') or project.status in ('completed','archived') %}data-confirm="{{ text }} '{{ project.name }}'? No records are deleted."{% endif %}>
+      {% include 'csrf.html' %}<input type="hidden" name="status" value="{{ target }}">
+      {% if project.status in ('completed','archived') and target == 'active' %}<input type="hidden" name="confirm" value="yes">{% endif %}
+      <button>{{ text }}</button></form>
+  {% endfor %}
+</div>
+<section class="card"><h2>Progress</h2>{{ ui.progress(progress) }}</section>
+<div class="stats">{{ ui.stat(tasks.total, 'Tasks') }}{{ ui.stat(tasks.done, 'Tasks done') }}{{ ui.stat(summary.total, 'Entries (filtered)') }}{{ ui.stat(members, 'Contributors') }}</div>
+{{ ui.filters(people=people, search=false) }}
+<div class="grid three">
+  <section class="card"><h3>By status</h3>{{ ui.bars(summary.by_status, 'No entries yet.') }}</section>
+  <section class="card"><h3>By category</h3>{{ ui.bars(summary.by_category, 'No entries yet.') }}</section>
+  <section class="card"><h3>Completed over time</h3>{{ ui.bars(summary.by_month, 'Not enough completed, dated records yet.', false) }}</section>
+</div>
+<section class="card"><h2>Contributor leaderboard</h2>{{ ui.leaderboard(summary) }}</section>
+<section class="card"><h2>Recent activity</h2>{{ ui.activity(activity) }}</section>
+{% endblock %}

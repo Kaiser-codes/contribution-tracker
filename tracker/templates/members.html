@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}{% include 'project_nav.html' %}
+{% if members %}<div class="scroll"><table class="sortable">
+<thead><tr><th>Name</th><th>ID</th><th>Role</th><th>Username / email</th><th>Joined</th><th>Membership</th><th>Account</th><th>Entries</th></tr></thead>
+<tbody>{% for m in members %}<tr>
+  <td><a href="{{ url_for('admin.member_detail', project_id=project.id, member_id=m.id) }}">{{ m.full_name }}</a></td>
+  <td>#{{ m.person_id }}</td><td>{{ m.project_role }}</td><td>{{ m.username or '' }} {{ m.email or '' }}</td><td>{{ m.joined_at }}</td>
+  <td>{{ ui.badge(m.membership_status) }}</td><td>{{ 'Has account' if m.user_id else 'No account' }}</td><td>{{ m.entries }}</td></tr>{% endfor %}</tbody>
+</table></div>{% else %}<p class="empty">No contributors yet. Add the first one below.</p>{% endif %}
+{% if project.status != 'archived' %}
+<form method="post" class="card stack narrow">{% include 'csrf.html' %}<h2>Add contributor</h2>
+  <label>Who<select name="source" class="who"><option value="">A new person (fill in below)</option>
+    {% for p in people %}<option value="person:{{ p.id }}">{{ p.full_name }} (#{{ p.id }}{{ ', ' ~ p.email if p.email }})</option>{% endfor %}
+    {% for u in accounts %}<option value="user:{{ u.id }}">Registered: {{ u.full_name }} ({{ u.username }})</option>{% endfor %}
+  </select></label>
+  <fieldset class="new-person stack"><legend>New person</legend>
+    <label>Full name<input name="full_name" maxlength="100"></label>
+    <label>Email (optional)<input type="email" name="email"></label>
+    <label>Username (optional)<input name="username" maxlength="40"></label>
+    <label class="check"><input type="checkbox" name="different_person" value="yes"> This is a different person with the same name</label>
+  </fieldset>
+  <label>Role in this project<input name="project_role" maxlength="100"></label>
+  <label>Date joined<input type="date" name="joined_at"></label>
+  <label>Notes<textarea name="notes" rows="2"></textarea></label>
+  <button class="primary">Add contributor</button>
+</form>{% endif %}
+{% endblock %}

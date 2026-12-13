@@ -1,0 +1,20 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}<h1>Admin dashboard</h1>
+<div class="stats">
+  {{ ui.stat(counts.projects, 'Projects') }}{{ ui.stat(counts.active, 'Active') }}{{ ui.stat(counts.completed, 'Completed') }}{{ ui.stat(counts.archived, 'Archived') }}
+  {{ ui.stat(counts.users, 'Registered users') }}{{ ui.stat(counts.memberships, 'Active memberships') }}{{ ui.stat(counts.entries, 'Contribution entries') }}{{ ui.stat(counts.pending, 'Pending submissions') }}
+</div>
+{% if counts.pending or counts.pending_users %}<p class="flash warn">
+  {% if counts.pending %}<a href="{{ url_for('admin.pending') }}">{{ counts.pending }} submission(s) await review</a>. {% endif %}
+  {% if counts.pending_users %}<a href="{{ url_for('admin.users') }}">{{ counts.pending_users }} account(s) await approval</a>.{% endif %}</p>{% endif %}
+{% if not counts.projects %}<p class="empty">No projects yet. <a href="{{ url_for('admin.project_new') }}">Create your first project</a>.</p>{% endif %}
+<h2>Contribution statistics</h2>
+{{ ui.filters(projects=projects, people=people, search=false) }}
+<div class="grid three">
+  <section class="card"><h3>By status</h3>{{ ui.bars(summary.by_status, 'No entries for these filters.') }}</section>
+  <section class="card"><h3>By category</h3>{{ ui.bars(summary.by_category, 'No entries for these filters.') }}</section>
+  <section class="card"><h3>Completed per month</h3>{{ ui.bars(summary.by_month, 'No completed entries yet.', false) }}</section>
+</div>
+<section class="card"><h2>Contributor comparison</h2>{{ ui.leaderboard(summary) }}</section>
+<section class="card"><h2>Recent activity</h2>{{ ui.activity(activity) }}</section>
+{% endblock %}

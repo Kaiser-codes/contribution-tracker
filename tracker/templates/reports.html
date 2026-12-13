@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}<h1>Reports and export</h1>
+{% if projects %}<div class="scroll"><table><thead><tr><th>Project</th><th>Status</th><th>Download CSV</th></tr></thead><tbody>
+{% for p in projects %}<tr><td>{{ p.name }} <small class="muted">#{{ p.id }}</small></td><td>{{ ui.badge(p.status) }}</td><td>
+  {% for kind in ['summary','contributors','contributions'] %}<a class="button" href="{{ url_for('admin.export', project_id=p.id, kind=kind) }}">{{ kind|capitalize }}</a> {% endfor %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="empty">No projects to export yet.</p>{% endif %}
+{% endblock %}

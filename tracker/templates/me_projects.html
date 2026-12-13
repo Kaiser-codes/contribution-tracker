@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}<h1>My projects</h1>
+<div class="grid three">{% for p, pr in projects %}<article class="card"><h2><a href="{{ url_for('member.project', project_id=p.id) }}">{{ p.name }}</a></h2>{{ ui.badge(p.status) }}<p class="muted">{{ p.project_role }}</p>{{ ui.progress(pr) }}</article>
+{% else %}<p class="empty">You are not on a project yet.</p>{% endfor %}</div>
+{% endblock %}

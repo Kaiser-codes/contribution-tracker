@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}<h1>{{ project.name }}</h1>{{ ui.badge(project.status) }}<p>{{ project.description }}</p>
+<p class="muted">Your role: {{ project.project_role or '—' }}{% if project.responsibilities %} · {{ project.responsibilities }}{% endif %}</p>
+<section class="card"><h2>Progress</h2>{{ ui.progress(progress) }}</section>
+{% if can_submit %}<p><a class="button primary" href="{{ url_for('member.submit', project_id=project.id) }}">Submit contribution</a></p>{% endif %}
+<section class="card"><h2>Tasks</h2>{% if tasks %}<ul class="feed">{% for t in tasks %}<li>{{ ui.badge(t.status) }} {{ t.title }}{% if t.mine %} <b>(assigned to you)</b>{% endif %}{% if t.due_date %} <span class="muted">due {{ t.due_date }}</span>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="empty">No tasks to show.</p>{% endif %}</section>
+<section class="card"><h2>Your contributions here</h2>{{ ui.entries(entries, show_project=false, empty='Nothing recorded yet.') }}</section>
+{% endblock %}

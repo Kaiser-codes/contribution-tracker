@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.db
+*.db-*
+secret_key
+.venv/
+HANDOFF.md
+SPEC.md

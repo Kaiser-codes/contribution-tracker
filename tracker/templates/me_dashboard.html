@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% import 'macros.html' as ui with context %}
+{% block content %}<h1>My dashboard</h1>
+<div class="stats">{{ ui.stat(counts.projects, 'My projects') }}{{ ui.stat(counts.entries, 'My entries') }}{{ ui.stat(counts.completed, 'Completed') }}{{ ui.stat(counts.pending, 'Awaiting review') }}</div>
+<h2>Projects</h2>
+<div class="grid three">{% for p, pr in projects %}<article class="card"><h3><a href="{{ url_for('member.project', project_id=p.id) }}">{{ p.name }}</a></h3>{{ ui.badge(p.status) }}{{ ui.progress(pr) }}</article>
+{% else %}<p class="empty">You are not on a project yet. Ask your administrator to add you.</p>{% endfor %}</div>
+<section class="card"><h2>Recent contributions</h2>{{ ui.entries(entries, empty='Nothing recorded yet.') }}</section>
+{% endblock %}
