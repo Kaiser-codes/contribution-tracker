@@ -339,6 +339,13 @@ legend { font-weight: 700; padding: 0 6px; }
 .filters label { flex: 1 1 150px; }
 .filters button, .filters .button { align-self: flex-end; }
 .filters a { align-self: center; padding: 8px 4px; }
+/* Uniform control heights so every filter bar lines up on one baseline. */
+.filters input:not([type="checkbox"]), .filters select, .filters button, .filters .button {
+  height: 40px; padding-top: 0; padding-bottom: 0; line-height: 1.2;
+}
+.filters > a { display: inline-flex; align-items: center; align-self: flex-end; height: 40px; padding-top: 0; padding-bottom: 0; }
+/* With JS on, filters apply instantly — the fallback Filter button is hidden. */
+html.js form[data-auto-filter] .filter-submit { display: none; }
 
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin: 10px 0 18px; }
 .tabs a {

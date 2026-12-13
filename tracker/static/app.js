@@ -16,6 +16,20 @@ document.querySelectorAll('button[data-password-toggle]').forEach(btn =>
     input.focus();
   }));
 
+// Instant filters: selects/date pickers apply on change, search fields debounce.
+document.querySelectorAll('form[data-auto-filter]').forEach(form => {
+  form.querySelectorAll('select, input[type="date"]').forEach(field =>
+    field.addEventListener('change', () => form.requestSubmit()));
+  const search = form.querySelector('input[name="q"]');
+  if (search) {
+    let timer = null;
+    search.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => form.requestSubmit(), 500);
+    });
+  }
+});
+
 function notify(text, kind) {
   const note = document.createElement('p');
   note.className = `flash ${kind} toast`;

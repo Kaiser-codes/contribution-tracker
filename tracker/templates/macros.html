@@ -27,7 +27,7 @@
 {% endmacro %}
 
 {% macro filters(projects=None, people=None, review=false, search=true) %}
-<form class="filters" method="get">
+<form class="filters" method="get" data-auto-filter>
   {% if search %}<label>Search<input name="q" value="{{ request.args.q }}"></label>{% endif %}
   {% if projects %}<label>Project<select name="project"><option value="">All</option>
     {% for p in projects %}<option value="{{ p.id }}" {% if request.args.project == p.id|string %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>{% endif %}
@@ -37,7 +37,7 @@
   <label>Status<select name="status"><option value="">All</option>{{ options(STATUSES, request.args.status) }}</select></label>
   <label>From<input type="date" name="from" value="{{ request.args['from'] }}"></label>
   <label>To<input type="date" name="to" value="{{ request.args.to }}"></label>
-  <button>Filter</button> <a href="{{ request.path }}">Clear</a>
+  <button class="filter-submit">Filter</button> <a href="{{ request.path }}">Clear</a>
 </form>
 {% endmacro %}
 

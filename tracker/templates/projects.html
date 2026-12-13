@@ -8,10 +8,10 @@
     <a class="button primary" href="{{ url_for('admin.project_new') }}">Create project</a>
   </div>
 </header>
-<form class="filters" method="get">
+<form class="filters" method="get" data-auto-filter>
   <label>Search<input name="q" value="{{ request.args.q }}"></label>
   <label>Status<select name="status"><option value="">All</option>{{ ui.options(['active','planned','completed','archived'], request.args.status) }}</select></label>
-  <button>Filter</button> <a href="{{ url_for('admin.projects') }}">Clear</a>
+  <button class="filter-submit">Filter</button> <a href="{{ url_for('admin.projects') }}">Clear</a>
 </form>
 {% set ns = namespace(count=0) %}
 {% for status, rows in groups %}{% set ns.count = ns.count + rows | length %}{% endfor %}
