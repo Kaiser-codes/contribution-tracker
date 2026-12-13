@@ -75,6 +75,29 @@ macOS / Linux:
 
 Open http://localhost:5000. In the commands below, `python` means the `.venv` Python shown above.
 
+## Share on your Wi-Fi / local network (optional)
+
+By default the app listens only on this computer. To let phones and other computers on the
+**same Wi-Fi or Ethernet** open it (hosting it from your laptop in a classroom/office):
+
+Windows PowerShell:
+
+    $env:CT_HOST="0.0.0.0"; .venv\Scripts\python run.py
+
+CMD: `set CT_HOST=0.0.0.0 && .venv\Scripts\python run.py` — macOS/Linux: `CT_HOST=0.0.0.0 python3 run.py`
+
+It prints addresses like `http://192.168.1.20:5000`; open that on any device on the same network.
+
+- Windows Firewall may ask to allow Python — allow it on **Private** networks only.
+- This computer must stay on with the server running; everyone shares the same `tracker.db`.
+  Closing the terminal stops access for everyone.
+- Login is still required for every page, but anyone on the network can reach the sign-in
+  page, so use strong passwords and only do this on a network you trust. **Never port-forward
+  this to the internet** — for public hosting see "Deploying later" below.
+- If devices on the same Wi-Fi still can't connect, the router may have AP/client isolation
+  enabled — turn it off for the network, or put the host and clients on the same segment.
+- Your IP address can change when you reconnect; restart the server and use the printed address.
+
 ## First administrator
 
 On first run the browser shows a setup page. It works only from this computer and only while no
@@ -124,7 +147,7 @@ codes, CSRF/rate-limiting, CSV export, and backup/restore.
 
 ## Project structure
 
-    run.py                  start the app (localhost only)
+    run.py                  start the app (localhost only unless CT_HOST=0.0.0.0)
     manage.py               CLI: admin creation, backup/restore, demo data, passwords
     tracker/
       __init__.py           app factory, CSRF, security headers

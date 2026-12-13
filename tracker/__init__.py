@@ -2,6 +2,7 @@
 import hmac
 import os
 import secrets
+import socket
 from datetime import timedelta
 from pathlib import Path
 
@@ -21,10 +22,32 @@ def _secret_key(data_dir: Path) -> str:
     return path.read_text().strip()
 
 
+def lan_ipv4_addresses():
+    """This computer's non-loopback IPv4 addresses (for LAN/Wi-Fi hosting)."""
+    found = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            found.add(info[4][0])
+    except OSError:
+        pass
+    try:
+        found.update(socket.gethostbyname_ex(socket.gethostname())[2])
+    except OSError:
+        pass
+    return sorted(ip for ip in found if not ip.startswith("127."))
+
+
 def create_app(data_dir=None, testing=False) -> Flask:
     data_dir = Path(data_dir) if data_dir else db.default_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
     production = os.environ.get("CT_PRODUCTION") == "1"
+    trusted_hosts = [h.strip() for h in os.environ.get("CT_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
+    if os.environ.get("CT_HOST") in ("0.0.0.0", "::"):
+        # LAN mode (run.py with CT_HOST=0.0.0.0): trust this computer's own
+        # network addresses so Wi-Fi/Ethernet clients can reach the app.
+        for ip in lan_ipv4_addresses():
+            if ip not in trusted_hosts:
+                trusted_hosts.append(ip)
 
     app = Flask(__name__)
     app.config.update(
@@ -39,7 +62,7 @@ def create_app(data_dir=None, testing=False) -> Flask:
         PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
         MAX_CONTENT_LENGTH=1024 * 1024,
         # Rejecting unknown Host headers blocks "DNS rebinding" attacks on localhost.
-        TRUSTED_HOSTS=[h.strip() for h in os.environ.get("CT_HOSTS", "localhost,127.0.0.1").split(",")],
+        TRUSTED_HOSTS=trusted_hosts,
     )
     db.migrate(app.config["DATABASE"])
     app.teardown_appcontext(db.close_db)
