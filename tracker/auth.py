@@ -66,8 +66,12 @@ def check_password_rules(password):
 def account_values(form, ignore_user_id=0):
     full_name = services.text(form, "full_name", "Full name", True, 100)
     username = services.text(form, "username", "Username", True, 40)
-    if not re.fullmatch(r"[A-Za-z0-9_.-]{3,40}", username):
-        raise Invalid("Username needs 3-40 letters, numbers, dots, dashes or underscores.")
+    # A name typed as the username ("Dummy Two") is valid input, not an
+    # error: spaces become underscores instead of failing the pattern.
+    username = re.sub(r"\s+", "_", username)
+    if not re.fullmatch(r"[\w.\-]{3,40}", username, flags=re.UNICODE):
+        raise Invalid("Username needs 3-40 letters, numbers, dots, dashes or underscores "
+                      "(spaces become underscores).")
     email = services.email_value(form)
     if db.one("SELECT 1 FROM users WHERE username = ? AND id != ?", (username, ignore_user_id)):
         raise Invalid("That username is taken.")

@@ -635,6 +635,23 @@ def test_admin_can_remove_task_done_or_open(app, admin):
     assert rows(app, "SELECT status FROM tasks WHERE id = ?", frozen)[0][0] == "todo"
 
 
+def test_username_with_spaces_or_accents_is_accepted(app, admin):
+    # Regression: "Dummy Two" was rejected for its space even though it is a
+    # perfectly ordinary username; spaces now become underscores, and
+    # accented letters are letters too.
+    for typed, stored in (("Dummy Two", "Dummy_Two"), ("José", "José"), ("Niña", "Niña")):
+        client = app.test_client()
+        post(client, "/register", {"full_name": typed, "username": typed,
+                                   "password": PASSWORD, "role": "admin"})
+        assert rows(app, "SELECT username FROM users WHERE username = ?", stored) == [(stored,)]
+    # Genuinely invalid usernames are still refused.
+    for bad in ("a@b", "ab", "has@at"):
+        client = app.test_client()
+        post(client, "/register", {"full_name": "Bad", "username": bad,
+                                   "password": PASSWORD, "role": "admin"})
+        assert rows(app, "SELECT id FROM users WHERE username = ?", bad) == []
+
+
 def test_review_from_contributions_and_notification_bell(app, admin):
     a = new_project(admin, "Alpha")
     sam, sam_id = register(app, admin, "sam")
