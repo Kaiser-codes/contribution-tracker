@@ -333,6 +333,10 @@ def test_users_filter_promote_and_safe_delete(app, admin):
     a = new_project(admin, "Alpha")
     member = add_member(app, admin, a, full_name="History Person")
     person = rows(app, "SELECT contributor_id FROM project_members WHERE id = ?", member)[0][0]
+    add_entry(app, admin, a, member)
+    member_only = add_member(app, admin, a, full_name="Member Only")
+    member_only_person = rows(app, "SELECT contributor_id FROM project_members WHERE id = ?",
+                              member_only)[0][0]
     sam, sam_id = register(app, admin, username="sam")
     _pat, pat_id = register(app, admin, username="pat", approve=False)
     connection = sqlite3.connect(app.config["DATABASE"])
@@ -362,10 +366,15 @@ def test_users_filter_promote_and_safe_delete(app, admin):
     assert rows(app, "SELECT role FROM users WHERE id = ?", sam_id) == [("admin",)]
     assert sam.get("/admin/users").status_code == 200     # promoted user is admin immediately
 
-    # Deleting a no-account contributor: refused with history, allowed without any.
+    # Deleting a no-account contributor: refused with contributions, allowed without any —
+    # including membership-only people, whose memberships are removed with them.
     post(admin, f"/admin/contributors/{person}/delete")
     assert rows(app, "SELECT id FROM contributors WHERE id = ?", person) == [(person,)]
+    post(admin, f"/admin/contributors/{member_only_person}/delete")
+    assert rows(app, "SELECT id FROM contributors WHERE id = ?", member_only_person) == []
+    assert rows(app, "SELECT id FROM project_members WHERE contributor_id = ?", member_only_person) == []
     post(admin, f"/admin/contributors/{spare}/delete")
     assert rows(app, "SELECT id FROM contributors WHERE id = ?", spare) == []
     assert rows(app, "SELECT summary FROM activity_logs WHERE action = 'contributor_deleted'") == [
+        (f"Deleted contributor without an account: Member Only (#{member_only_person})",),
         (f"Deleted contributor without an account: Spare Person (#{spare})",)]

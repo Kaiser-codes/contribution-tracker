@@ -527,28 +527,30 @@ def users():
 
 @bp.post("/contributors/<int:contributor_id>/delete")
 def contributor_delete(contributor_id):
-    """Delete a contributor with no account — only when they have no project history.
+    """Delete a contributor with no account — only when they have no contributions.
 
-    Anyone with memberships/contributions must be linked to an account or removed
-    from their projects instead, so history is never cascade-deleted.
+    Their project memberships and task assignments go with them, but anyone with
+    recorded contributions must be linked to an account or removed from their
+    projects instead, so contribution history is never cascade-deleted.
     """
     person = db.one("SELECT * FROM contributors WHERE id = ?", (contributor_id,))
     if not person:
         abort(404)
     if person["user_id"] is not None:
         raise Invalid("This contributor has a registered account. Deactivate the account instead.")
-    memberships = db.one("SELECT COUNT(*) AS n FROM project_members WHERE contributor_id = ?",
-                         (contributor_id,))["n"]
     contributions = db.one("""SELECT COUNT(*) AS n FROM contributions co
         JOIN project_members m ON co.member_id = m.id
         WHERE m.contributor_id = ? AND co.deleted_at IS NULL""", (contributor_id,))["n"]
-    if memberships or contributions:
-        raise Invalid(f"Cannot delete {person['full_name']}: they have {memberships} membership(s) and "
-                      f"{contributions} contribution(s). Link them to an account, or remove them from "
-                      "their projects instead — history is kept.")
+    if contributions:
+        raise Invalid(f"Cannot delete {person['full_name']}: they have {contributions} contribution(s). "
+                      "Link them to an account, or remove them from their projects instead — history is kept.")
     services.log("contributor_deleted", "contributor", contributor_id,
                  f"Deleted contributor without an account: {person['full_name']} (#{contributor_id})")
-    db.get_db().execute("DELETE FROM contributors WHERE id = ? AND user_id IS NULL", (contributor_id,))
+    connection = db.get_db()
+    connection.execute("""DELETE FROM task_assignees WHERE member_id IN
+        (SELECT id FROM project_members WHERE contributor_id = ?)""", (contributor_id,))
+    connection.execute("DELETE FROM project_members WHERE contributor_id = ?", (contributor_id,))
+    connection.execute("DELETE FROM contributors WHERE id = ? AND user_id IS NULL", (contributor_id,))
     return done("Contributor deleted.", "admin.users", kind="no-account")
 
 

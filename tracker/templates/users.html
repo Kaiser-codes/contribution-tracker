@@ -19,10 +19,10 @@
 <article class="card">
   <h2>{{ p.full_name }} <small class="muted">Contributor #{{ p.id }}{% if p.username %} · {{ p.username }}{% endif %}{% if p.email %} · {{ p.email }}{% endif %}</small></h2>
   <p><span class="badge">No account</span> <span class="muted">· {{ p.projects }} active project(s) · {{ p.contributions }} contribution(s){% if p.invite_code %} · invite code issued{% endif %}</span></p>
-  {% if p.memberships %}
-  <p class="muted">Has project history — link this contributor to a registered account, or remove them from their projects, instead of deleting.</p>
+  {% if p.contributions %}
+  <p class="muted">Has contribution history — link this contributor to a registered account, or remove them from their projects, instead of deleting.</p>
   {% else %}
-  <form method="post" action="{{ url_for('admin.contributor_delete', contributor_id=p.id) }}" data-confirm="Delete this contributor? They have no project history. This cannot be undone.">{% include 'csrf.html' %}
+  <form method="post" action="{{ url_for('admin.contributor_delete', contributor_id=p.id) }}" data-confirm="Delete this contributor{% if p.memberships %} and remove them from their projects{% endif %}? They have no contributions. This cannot be undone.">{% include 'csrf.html' %}
     <button class="danger">Delete contributor</button>
   </form>
   {% endif %}
