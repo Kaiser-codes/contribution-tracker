@@ -538,9 +538,11 @@ def contributor_delete(contributor_id):
         abort(404)
     if person["user_id"] is not None:
         raise Invalid("This contributor has a registered account. Deactivate the account instead.")
+    # Count soft-deleted rows too: they still reference the membership (FK), so
+    # any contribution row at all must block deleting the membership/person.
     contributions = db.one("""SELECT COUNT(*) AS n FROM contributions co
         JOIN project_members m ON co.member_id = m.id
-        WHERE m.contributor_id = ? AND co.deleted_at IS NULL""", (contributor_id,))["n"]
+        WHERE m.contributor_id = ?""", (contributor_id,))["n"]
     if contributions:
         raise Invalid(f"Cannot delete {person['full_name']}: they have {contributions} contribution(s). "
                       "Link them to an account, or remove them from their projects instead — history is kept.")
@@ -601,9 +603,11 @@ def user_action(user_id):
         linked = db.one("SELECT * FROM contributors WHERE user_id = ?", (user_id,))
         kept_history = False
         if linked:
+            # Include soft-deleted rows: they still reference the membership, so
+            # the contributor must be kept (unlinked) whenever any row exists.
             kept_history = db.one("""SELECT COUNT(*) AS n FROM contributions co
                 JOIN project_members m ON co.member_id = m.id
-                WHERE m.contributor_id = ? AND co.deleted_at IS NULL""", (linked["id"],))["n"] > 0
+                WHERE m.contributor_id = ?""", (linked["id"],))["n"] > 0
         services.log("user_deleted", "user", user_id,
                      f"Deleted account: {user['full_name']} ({user['username']}, #{user_id})")
         connection = db.get_db()
