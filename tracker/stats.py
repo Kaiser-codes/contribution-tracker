@@ -64,6 +64,13 @@ def project_progress(project_id):
             "done": done, "total": total, "basis": basis}
 
 
+def overall_completion():
+    """Completed share of approved entries across all projects (dashboard gauge)."""
+    row = db.one(f"SELECT COUNT(*) AS total, COALESCE(SUM(c.is_completed),0) AS done "
+                 f"FROM contributions c WHERE c.deleted_at IS NULL AND {APPROVED}")
+    return round(100 * row["done"] / row["total"], 1) if row["total"] else 0
+
+
 def summary(filters):
     """Counts, breakdowns, leaderboard and monthly trend for the filtered entries."""
     rows = contributions(filters)

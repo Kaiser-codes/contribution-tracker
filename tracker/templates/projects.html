@@ -1,21 +1,38 @@
 {% extends 'base.html' %}{% import 'macros.html' as ui with context %}
 {% block content %}
-<header class="title"><h1>Projects</h1><a class="button primary" href="{{ url_for('admin.project_new') }}">Create project</a></header>
+<header class="page-head">
+  <div><h1>Projects</h1></div>
+  <div class="actions">
+    <a class="button" href="{{ url_for('admin.reports') }}">Export CSV</a>
+    <a class="button" href="{{ url_for('admin.users') }}">Users</a>
+    <a class="button primary" href="{{ url_for('admin.project_new') }}">Create project</a>
+  </div>
+</header>
 <form class="filters" method="get">
   <label>Search<input name="q" value="{{ request.args.q }}"></label>
   <label>Status<select name="status"><option value="">All</option>{{ ui.options(['active','planned','completed','archived'], request.args.status) }}</select></label>
   <button>Filter</button> <a href="{{ url_for('admin.projects') }}">Clear</a>
 </form>
+{% set ns = namespace(count=0) %}
+{% for status, rows in groups %}{% set ns.count = ns.count + rows | length %}{% endfor %}
 {% for status, rows in groups %}
   <h2>{{ label(status) }}</h2>
-  <div class="grid three">{% for p, pr in rows %}
-    <article class="card">
-      <h3><a href="{{ url_for('admin.project', project_id=p.id) }}">{{ p.name }}</a></h3>
-      {{ ui.badge(p.status) }}
-      <p class="muted clip">{{ p.description or 'No description' }}</p>
-      {{ ui.progress(pr) }}
-      <p class="muted">{{ p.members }} contributor(s)<br>Start {{ p.start_date or '—' }} · Target {{ p.target_date or '—' }}<br>Updated {{ p.updated_at[:10] }}</p>
+  <div class="project-list">{% for p, pr in rows %}
+    <article class="card project-row">
+      <div>
+        <h3><a href="{{ url_for('admin.project', project_id=p.id) }}">{{ p.name }}</a></h3>
+        <p class="muted clip">{{ p.description or 'No description' }}</p>
+        <p class="muted">Start {{ p.start_date or '—' }} · Target {{ p.target_date or '—' }}</p>
+      </div>
+      <span class="ring-wrap" role="img" aria-label="{{ pr.percent }}% complete: {{ pr.done }} of {{ pr.total }} {{ pr.basis }}"><svg class="ring-svg" viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-bg" cx="18" cy="18" r="15.9155"/><circle class="ring-fg" cx="18" cy="18" r="15.9155" pathLength="100" stroke-dasharray="{{ pr.percent }} 100"/></svg><span class="ring-val">{{ pr.percent }}%</span></span>
+      <div class="project-meta">
+        {{ ui.badge(p.status) }}
+        <span class="muted">{{ p.members }} contributor(s)</span>
+        <span class="muted">{{ pr.done }}/{{ pr.total }} {{ pr.basis }}</span>
+        <span class="muted">Updated {{ p.updated_at[:10] }}</span>
+      </div>
     </article>
   {% endfor %}</div>
 {% else %}<p class="empty">No projects match.</p>{% endfor %}
+{% if ns.count %}<p class="muted">Showing {{ ns.count }} project{{ '' if ns.count == 1 else 's' }}.</p>{% endif %}
 {% endblock %}

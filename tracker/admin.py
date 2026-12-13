@@ -48,10 +48,14 @@ def dashboard():
         (SELECT COUNT(*) FROM users) AS users,
         (SELECT COUNT(*) FROM project_members WHERE membership_status='active') AS memberships,
         (SELECT COUNT(*) FROM contributions WHERE deleted_at IS NULL) AS entries,
+        (SELECT COALESCE(SUM(effort_value),0) FROM contributions WHERE deleted_at IS NULL AND is_completed=1
+            AND review_status IN ('not_required','approved') AND effort_unit='hours') AS hours_logged,
         (SELECT COUNT(*) FROM contributions WHERE deleted_at IS NULL AND review_status='pending') AS pending,
         (SELECT COUNT(*) FROM users WHERE account_status='pending') AS pending_users""")
     return render_template("dashboard.html", counts=counts, summary=stats.summary(request.args),
-                           activity=stats.activity(), projects=project_choices(), people=people_choices())
+                           activity=stats.activity(), projects=project_choices(), people=people_choices(),
+                           recent_reviews=stats.contributions({"review": "pending"}, limit=3),
+                           overall=stats.overall_completion())
 
 
 # ---------- projects ----------
@@ -442,7 +446,8 @@ def contribution_delete(project_id, entry_id):
 
 @bp.route("/pending")
 def pending():
-    return render_template("pending.html", entries=stats.contributions({"review": "pending"}))
+    return render_template("pending.html", entries=stats.contributions({"review": "pending"}),
+                           summary=stats.summary({}))
 
 
 @bp.post("/pending/<int:entry_id>")

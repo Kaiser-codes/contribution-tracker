@@ -72,3 +72,23 @@ document.querySelectorAll('table.sortable').forEach(table => {
     });
   });
 });
+
+// Sidebar collapse (presentation only; remembered locally, never sent to the server).
+// The initial state is applied pre-paint by sidebar-init.js (<html class>); here we
+// only sync the button's aria state and handle clicks.
+const collapseBtn = document.querySelector('button.collapse-btn');
+if (collapseBtn) {
+  const syncCollapseBtn = collapsed => {
+    collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+    const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    collapseBtn.setAttribute('aria-label', label);
+    collapseBtn.title = label;
+  };
+  syncCollapseBtn(document.documentElement.classList.contains('collapsed'));
+  collapseBtn.addEventListener('click', () => {
+    const collapsed = !document.documentElement.classList.contains('collapsed');
+    document.documentElement.classList.toggle('collapsed', collapsed);
+    syncCollapseBtn(collapsed);
+    try { localStorage.setItem('ct-sidebar-collapsed', collapsed ? '1' : '0'); } catch { /* ignore */ }
+  });
+}
