@@ -1,13 +1,67 @@
 # Contribution Tracker
 
-A local web app to manage projects, contributors and the work each person did.
-**Stack:** Python, Flask, SQLite, server-rendered HTML, plain CSS and a little JavaScript.
-(Chosen over React + Node so one language covers the whole backend and no build step is needed.)
+A local-first web app for tracking who contributed what, to which project, and whether
+the work is done. Built for small teams, school projects, volunteer groups, or any
+effort where you need a trustworthy record of who did what.
+
+An administrator manages multiple independent projects, adds contributors (with or
+without login accounts), records work manually, and reviews user-submitted entries
+before they count toward progress. Dashboards show project completion, contributor
+leaderboards, category breakdowns, and recent activity — all calculated live from
+the database. Data is stored in a standard app-data folder on your own computer, so
+it survives browser closes, server restarts, and reboots.
+
+**Stack:** Python, Flask, SQLite, server-rendered HTML, plain CSS and a little
+JavaScript. (Chosen over React + Node so one language covers the whole backend and
+no build step is needed.)
+
+## Features
+
+- Multiple independent projects with full lifecycle (planned → active → completed → archived);
+  creating a new project never overwrites existing data, and archived projects are read-only
+  until reopened with confirmation
+- Contributors with or without accounts, project roles, invitation codes to link
+  offline records to logins later
+- Tasks with assignees, kept distinct from contributions actually performed
+- Manual admin entries and user submissions (pending admin review before they count);
+  one-click completion checkbox, categories, effort points/hours, evidence links
+- Dashboards: project progress, contributor leaderboard with configurable scoring
+  weights, category/status breakdowns, monthly trend, recent activity feed
+- Search, filters, sortable tables, CSV export, audit history of important changes
+- Secure first-admin setup (no default password), role-based access, registration
+  with admin approval, invitation codes
+- Argon2id password hashing, CSRF protection, per-session tokens, login rate-limiting,
+  trusted-host check, security headers
+- Automatic database creation/migration at startup, safe backup and restore,
+  removable `[DEMO]` sample data
+- Responsive layout for desktop, tablet, and mobile
+
+Design principles: local-first and private by default, transparent scoring (the
+leaderboard formula is documented below and editable — it is a tracking aid, not a
+measure of anyone's worth), and history-preserving (archive/deactivate instead of delete).
+
+## Clone the repo
+
+Needs Git and Python 3.10 or newer.
+
+```bash
+git clone https://github.com/Kaiser-codes/contribution-tracker.git
+cd contribution-tracker
+```
+
+This is a private repository — you need access to it (sign in to GitHub when prompted),
+or use SSH if you have a key set up:
+
+```bash
+git clone git@github.com:Kaiser-codes/contribution-tracker.git
+```
+
+Cloning only downloads the **code**. Your database is created fresh on first run (see
+"Where your data is" below) — it is not part of the repo.
 
 ## Install and run
-Needs Python 3.10 or newer.
 
-Windows (PowerShell):
+Windows (PowerShell or CMD):
 
     py -m venv .venv
     .venv\Scripts\python -m pip install -r requirements.txt
@@ -22,6 +76,7 @@ macOS / Linux:
 Open http://localhost:5000. In the commands below, `python` means the `.venv` Python shown above.
 
 ## First administrator
+
 On first run the browser shows a setup page. It works only from this computer and only while no
 administrator exists. Terminal alternative: `python manage.py create-admin`. There is no default password.
 
@@ -63,7 +118,30 @@ set the variables in your shell or your host's settings.
     python -m pip install -r requirements-dev.txt
     python -m pytest
 
-## Deploying later
+The suite covers project independence, cross-project ID rejection, permissions,
+persistence after restart, archive read-only behaviour, review flow, invitation
+codes, CSRF/rate-limiting, CSV export, and backup/restore.
+
+## Project structure
+
+    run.py                  start the app (localhost only)
+    manage.py               CLI: admin creation, backup/restore, demo data, passwords
+    tracker/
+      __init__.py           app factory, CSRF, security headers
+      db.py                 SQLite access + migrations runner
+      migrations/001_init.sql   database schema (never edit once data exists;
+                                add new changes as 002_*.sql)
+      auth.py               setup, register, login, profile
+      admin.py              projects, members, tasks, contributions, users, reports
+      member.py             contributor dashboard and submissions
+      services.py           validation and business rules
+      stats.py              every dashboard number, calculated live
+      backup.py             safe SQLite backup/restore
+      templates/  static/   server-rendered pages, CSS, JS
+    tests/test_app.py       pytest suite
+
+## Deploying later (not yet tried)
+
 `localhost` is reachable only from this computer. To put it online:
 1. Use a host with a **persistent disk**, one server instance (SQLite), and point `CT_DATA_DIR` at that disk.
 2. Set `CT_PRODUCTION=1`, a long random `CT_SECRET_KEY`, and `CT_HOSTS=yourdomain.com`.
@@ -75,18 +153,18 @@ set the variables in your shell or your host's settings.
 
 A hosted site cannot write to your own computer's files.
 
-## Completed
-Admin setup and login, roles, registration with approval, invitation codes, multiple projects with
-lifecycle and reopen confirmation, contributors, tasks with assignees, manual and submitted contributions,
-review queue, completion checkboxes, audit history, dashboards, filters and search, sortable tables,
-CSV export, backup and restore, responsive layout.
+## Status
 
-## Not built (deferred)
-Email delivery and self-service password reset, file uploads (evidence is a link or text), graphical charts
-beyond bars, notifications, per-project permissions, hosted deployment, restore from the web page,
-permanent project deletion.
+**Completed:** admin setup and login, roles, registration with approval, invitation codes,
+multiple projects with lifecycle and reopen confirmation, contributors, tasks with assignees,
+manual and submitted contributions, review queue, completion checkboxes, audit history,
+dashboards, filters and search, sortable tables, CSV export, backup and restore, responsive layout.
 
-## Known limits
+**Not built (deferred):** email delivery and self-service password reset, file uploads
+(evidence is a link or text), graphical charts beyond bars, notifications, per-project
+permissions, hosted deployment, restore from the web page, permanent project deletion.
+
+**Known limits:**
 - If the server rejects a form (for example a duplicate name), you have to type the form again.
 - The deployment steps above have not been tried on a real host.
-- Tested on Linux with Python 3.13 and Chromium. Not yet run on Windows or macOS.
+- Tested on Linux (Python 3.13, Chromium) and Windows (Python 3.14). Not yet run on macOS.
