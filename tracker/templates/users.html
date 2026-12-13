@@ -31,18 +31,10 @@
 <article class="card">
   <h2><a href="{{ url_for('admin.user_profile', user_id=p.id) }}">{{ p.full_name }}</a> <small class="muted">User #{{ p.id }} · {{ p.username }} {{ p.email or '' }}</small></h2>
   <p>{{ p.role|capitalize }} {{ ui.badge(p.account_status) }} <span class="muted">· {{ p.projects }} active project(s) · {{ p.contributions }} contribution(s) · last sign-in {{ p.last_login_at or 'never' }}{% if p.linked_name %} · contributor record: {{ p.linked_name }}{% endif %}</span></p>
-  <div class="row">
-    <a class="button btn-small" href="{{ url_for('admin.user_profile', user_id=p.id) }}">View profile</a>
-    {% if p.id != g.user.id %}
-    <form method="post" action="{{ url_for('admin.user_action', user_id=p.id) }}" data-confirm="Delete the account for {{ p.full_name }}? This cannot be undone. Their contribution history (if any) is kept." data-confirm-title="Delete account?" data-confirm-label="Delete account">{% include 'csrf.html' %}
-      <input type="hidden" name="action" value="delete">
-      <button class="danger">Delete account</button>
-    </form>
-    {% endif %}
-  </div>
-  {% if p.role != 'admin' %}
   {% set action = url_for('admin.user_action', user_id=p.id) %}
-  <div class="row">
+  <div class="user-actions">
+    <a class="button" href="{{ url_for('admin.user_profile', user_id=p.id) }}">View profile</a>
+    {% if p.role != 'admin' %}
     {% if p.account_status != 'active' %}
     <form method="post" action="{{ action }}">{% include 'csrf.html' %}
       <button name="action" value="approve" class="primary">{{ 'Approve' if p.account_status == 'pending' else 'Reactivate' }}</button>
@@ -60,7 +52,15 @@
     {% else %}
     <span class="muted">Approve this account before promoting it to administrator.</span>
     {% endif %}
+    {% endif %}
+    {% if p.id != g.user.id %}
+    <form class="user-action-danger" method="post" action="{{ action }}" data-confirm="Delete the account for {{ p.full_name }}? This cannot be undone. Their contribution history (if any) is kept." data-confirm-title="Delete account?" data-confirm-label="Delete account">{% include 'csrf.html' %}
+      <input type="hidden" name="action" value="delete">
+      <button class="danger">Delete account</button>
+    </form>
+    {% endif %}
   </div>
+  {% if p.role != 'admin' %}
   <details><summary>Link, assign or reset password</summary>
     {% if not p.linked_name and unlinked %}<form method="post" action="{{ action }}" class="filters" data-confirm="Link this account? They will see that contributor's history." data-confirm-title="Link account?" data-confirm-label="Link">{% include 'csrf.html' %}<input type="hidden" name="action" value="link">
       <label>Existing contributor<select name="contributor_id">{% for c in unlinked %}<option value="{{ c.id }}">{{ c.full_name }} (#{{ c.id }})</option>{% endfor %}</select></label><button>Link</button></form>{% endif %}

@@ -206,6 +206,14 @@ input:disabled, select:disabled, textarea:disabled, button:disabled { opacity: .
 .password-toggle[aria-pressed="true"] .eye-open { display: none; }
 .password-toggle[aria-pressed="true"] .eye-closed { display: block; }
 .field-hint { color: var(--muted); font-size: .82rem; font-weight: 400; line-height: 1.4; }
+.row form, .actions form { margin: 0; }
+.user-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0 6px; }
+.user-actions form { margin: 0; display: flex; gap: 10px; align-items: center; }
+.user-actions .button, .user-actions button {
+  height: 40px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0 14px; line-height: 1.2; white-space: nowrap;
+}
+.user-actions .user-action-danger { margin-left: auto; }
 .mt { margin-top: 16px; }
 .detail-list { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; margin: 0; }
 .detail-list dt { color: var(--muted); font-weight: 650; }
