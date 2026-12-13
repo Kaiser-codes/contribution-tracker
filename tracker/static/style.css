@@ -241,11 +241,11 @@ html.collapsed .brand-name, html.collapsed .nav-label {
 html.collapsed .side small { display: none; }
 html.collapsed .side a, html.collapsed .side .linkish { justify-content: center; padding: 11px 0; }
 html.collapsed .side a:hover, html.collapsed .side .linkish:hover { transform: none; }
-html.collapsed .side + main { margin-left: var(--rail-w); }
+html.collapsed .side ~ main { margin-left: var(--rail-w); }
 
 /* ---------- Layout ---------- */
 main { padding: 28px 32px 40px; max-width: 1320px; transition: margin-left var(--dur-med) var(--ease); }
-.side + main { margin-left: var(--side-w); }
+.side ~ main { margin-left: var(--side-w); }
 
 .card {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
@@ -481,9 +481,9 @@ time { color: var(--muted); font-size: .82rem; margin-right: 6px; }
   html.collapsed .brand-name, html.collapsed .nav-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
   html.collapsed .side small { display: block; }
   html.collapsed .side a, html.collapsed .side .linkish { justify-content: flex-start; padding: 9px 12px; }
-  html.collapsed .side + main { margin-left: 0; }
+  html.collapsed .side ~ main { margin-left: 0; }
   .collapse-btn { display: none; }
-  .side + main { margin-left: 0; }
+  .side ~ main { margin-left: 0; }
   main { padding: 20px 16px 32px; }
   .brand { display: inline-flex; padding-bottom: 6px; }
   .menu {
