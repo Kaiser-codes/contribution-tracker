@@ -753,3 +753,235 @@ def test_admin_creates_test_user(app, admin):
         WHERE c.user_id = ?""", dummy_id)[0][0]
     entry = add_entry(app, admin, a, member, title="Dummy work")
     assert rows(app, "SELECT COUNT(*) FROM contributions WHERE id = ?", entry) == [(1,)]
+
+
+def test_team_leader_assignment_badges_and_multiple_projects(app, admin):
+    a, b, c = (new_project(admin, name) for name in ("Alpha", "Beta", "Gamma"))
+    lee, lee_id = register(app, admin, "lee")
+    ma = add_member(app, admin, a, source=f"user:{lee_id}")
+    mb = add_member(app, admin, b, source=f"user:{lee_id}")
+    mc = add_member(app, admin, c, source=f"user:{lee_id}")
+    for project, member in ((a, ma), (b, mb)):   # lead two projects via the membership form
+        post(admin, f"/admin/projects/{project}/members/{member}",
+             {"full_name": "Lee", "project_role": "Lead", "access_level": "team_leader",
+              "membership_status": "active"})
+    assert rows(app, "SELECT project_id, access_level FROM project_members ORDER BY project_id") == [
+        (a, "team_leader"), (b, "team_leader"), (c, "member")]
+
+    page = lee.get("/me/projects").get_data(as_text=True)   # every project, not just one
+    for name in ("Alpha", "Beta", "Gamma"):
+        assert name in page
+    assert page.count(">Team Leader</span>") == 2 and ">Member</span>" in page
+    dash = lee.get("/me/").get_data(as_text=True)
+    assert dash.count(">Team Leader</span>") == 2 and "3" in dash
+    assert '<span class="badge admin">Admin</span>' in admin.get("/admin/projects").get_data(as_text=True)
+
+    mine = lee.get(f"/me/projects/{a}").get_data(as_text=True)
+    assert ">Team Leader</span>" in mine and "Contribution manager" in mine
+    assert ">Member</span>" in lee.get(f"/me/projects/{c}").get_data(as_text=True)
+    assert lee.get(f"/admin/projects/{a}").status_code == 200       # led: admin overview
+    assert lee.get(f"/admin/projects/{c}").status_code == 404       # plain member: no admin overview
+
+    # A contributor without an account cannot be made team leader.
+    olive = add_member(app, admin, a, full_name="Olive")
+    post(admin, f"/admin/projects/{a}/members/{olive}",
+         {"full_name": "Olive", "access_level": "team_leader", "membership_status": "active"},
+         headers={"Referer": f"/admin/projects/{a}/members/{olive}"})
+    assert rows(app, "SELECT access_level FROM project_members WHERE id = ?", olive) == [("member",)]
+
+
+def test_team_leader_scoped_powers_and_admin_denials(app, admin):
+    a, b = new_project(admin, "Alpha"), new_project(admin, "Beta")
+    lee, lee_id = register(app, admin, "lee")
+    sam, sam_id = register(app, admin, "sam")
+    pat, pat_id = register(app, admin, "pat")
+    lee_a = add_member(app, admin, a, source=f"user:{lee_id}")
+    sam_a = add_member(app, admin, a, source=f"user:{sam_id}")
+    lee_b = add_member(app, admin, b, source=f"user:{lee_id}")
+    pat_b = add_member(app, admin, b, source=f"user:{pat_id}")
+    connection = sqlite3.connect(app.config["DATABASE"])
+    connection.execute("UPDATE project_members SET access_level = 'team_leader' WHERE id = ?", (lee_a,))
+    connection.commit()
+    connection.close()
+
+    post(sam, "/me/submit", {**entry_data(sam_a, "Alpha pending"), "project_id": a})
+    post(pat, "/me/submit", {**entry_data(pat_b, "Beta pending"), "project_id": b})
+    alpha_pending, beta_pending = [r[0] for r in rows(app, "SELECT id FROM contributions ORDER BY id")]
+
+    page = lee.get("/admin/pending").get_data(as_text=True)   # only the led project's queue
+    assert "Alpha pending" in page and "Beta pending" not in page
+    assert post(lee, f"/admin/pending/{beta_pending}", {"decision": "approve_complete"},
+                headers={"Referer": "/admin/pending"}).status_code == 404
+    assert rows(app, "SELECT review_status FROM contributions WHERE id = ?", beta_pending) == [("pending",)]
+    post(lee, f"/admin/pending/{alpha_pending}", {"decision": "approve_complete"})
+    assert rows(app, "SELECT review_status, is_completed FROM contributions WHERE id = ?",
+                alpha_pending) == [("approved", 1)]
+
+    entry = add_entry(app, admin, a, sam_a, "Alpha work")
+    post(lee, f"/admin/projects/{a}/contributions/new", entry_data(sam_a, "Leader added"))
+    post(lee, f"/admin/projects/{a}/contributions/{entry}", entry_data(sam_a, "Leader edited"))
+    post(lee, f"/admin/projects/{a}/contributions/{entry}/toggle", {"completed": "1"})
+    assert rows(app, "SELECT title, is_completed FROM contributions WHERE id = ?", entry) == [("Leader edited", 1)]
+    manager = lee.get("/admin/contributions").get_data(as_text=True)
+    assert "Leader added" in manager and "Beta pending" not in manager
+    assert lee.get(f"/admin/projects/{a}/contributions").status_code == 200
+    assert lee.get(f"/admin/projects/{b}/contributions").status_code == 404
+    post(lee, f"/admin/projects/{b}/contributions/new", entry_data(pat_b, "Sneaky"))
+    assert rows(app, "SELECT COUNT(*) FROM contributions WHERE title = 'Sneaky'") == [(0,)]
+
+    post(lee, f"/admin/projects/{a}/tasks",
+         {"title": "Leader task", "status": "todo", "visible_to_members": "1", "assignees": str(sam_a)})
+    task = rows(app, "SELECT MAX(id) FROM tasks")[0][0]
+    assert rows(app, "SELECT task_id, member_id FROM task_assignees WHERE task_id = ?", task) == [(task, sam_a)]
+    post(lee, f"/admin/projects/{a}/tasks/{task}/toggle", {"completed": "1"})
+    assert rows(app, "SELECT status FROM tasks WHERE id = ?", task) == [("done",)]
+    assert lee.get(f"/admin/projects/{a}/tasks").status_code == 200
+    tasks_page = lee.get(f"/admin/projects/{a}/tasks").get_data(as_text=True)
+    assert "Remove task?" not in tasks_page and "Leader task" in tasks_page
+    assert lee.get(f"/admin/projects/{a}/tasks/{task}").status_code == 200
+    assert "Delete entry" not in lee.get(f"/admin/projects/{a}/contributions/{entry}").get_data(as_text=True)
+    assert lee.get(f"/admin/projects/{b}/tasks").status_code == 404
+
+    olive = add_member(app, admin, a, full_name="Olive")
+    olive_person = rows(app, "SELECT contributor_id FROM project_members WHERE id = ?", olive)[0][0]
+    denied_gets = ["/admin/", "/admin/projects", "/admin/projects/new", f"/admin/projects/{a}/edit",
+                   f"/admin/projects/{a}/members", f"/admin/projects/{a}/members/{sam_a}",
+                   "/admin/users", f"/admin/users/{sam_id}", "/admin/reports", "/admin/activity",
+                   "/admin/settings", f"/admin/projects/{a}/export/summary.csv"]
+    for url in denied_gets:
+        assert lee.get(url).status_code == 403, url
+    denied_posts = [
+        (f"/admin/projects/{a}/status", {"status": "archived"}),
+        (f"/admin/projects/{a}/delete", {"confirm_name": "Alpha"}),
+        (f"/admin/projects/{a}/members/{sam_a}/remove", None),
+        (f"/admin/projects/{a}/contributions/{entry}/delete", None),
+        (f"/admin/projects/{a}/tasks/{task}/remove", None),
+        (f"/admin/contributors/{olive_person}/delete", None),
+        ("/admin/users/create", {"full_name": "Nope", "username": "nope", "password": "12345678"}),
+        (f"/admin/users/{sam_id}", {"action": "delete"}),
+        (f"/admin/users/{sam_id}", {"action": "deactivate"}),
+        (f"/admin/users/{sam_id}", {"action": "promote"}),
+        (f"/admin/users/{sam_id}", {"action": "set_role", "new_role": "admin"}),
+        ("/admin/backup", None),
+        ("/admin/activity/clear", None),
+    ]
+    for url, data in denied_posts:
+        assert post(lee, url, data).status_code == 403, url
+    assert rows(app, "SELECT name FROM projects WHERE id = ?", a) == [("Alpha",)]
+    assert rows(app, "SELECT role, account_status FROM users WHERE id = ?", sam_id) == [("contributor", "active")]
+    assert rows(app, "SELECT membership_status FROM project_members WHERE id = ?", sam_a) == [("active",)]
+    assert rows(app, "SELECT deleted_at FROM contributions WHERE id = ?", entry) == [(None,)]
+    assert rows(app, "SELECT status FROM tasks WHERE id = ?", task) == [("done",)]
+
+    # Archived led projects are read-only for team leaders too.
+    post(admin, f"/admin/projects/{a}/status", {"status": "archived"})
+    post(lee, f"/admin/projects/{a}/contributions/{entry}/toggle", {"completed": "0"})
+    assert rows(app, "SELECT is_completed FROM contributions WHERE id = ?", entry) == [(1,)]
+
+
+def test_team_leader_sidebar_notifications_and_profile(app, admin):
+    a, b = new_project(admin, "Alpha"), new_project(admin, "Beta")
+    lee, lee_id = register(app, admin, "lee")
+    sam, sam_id = register(app, admin, "sam")
+    pat, pat_id = register(app, admin, "pat")
+    register(app, admin, "waiting", approve=False)
+    lee_a = add_member(app, admin, a, source=f"user:{lee_id}")
+    sam_a = add_member(app, admin, a, source=f"user:{sam_id}")
+    lee_b = add_member(app, admin, b, source=f"user:{lee_id}")
+    pat_b = add_member(app, admin, b, source=f"user:{pat_id}")
+    connection = sqlite3.connect(app.config["DATABASE"])
+    connection.execute("UPDATE project_members SET access_level = 'team_leader' WHERE id = ?", (lee_a,))
+    connection.commit()
+    connection.close()
+    post(sam, "/me/submit", {**entry_data(sam_a, "Alpha pending"), "project_id": a})
+    post(pat, "/me/submit", {**entry_data(pat_b, "Beta pending"), "project_id": b})
+
+    page = lee.get("/me/projects").get_data(as_text=True)
+    assert "Pending submissions" in page and "data-notifications" in page
+    assert "Alpha pending" in page and "Beta pending" not in page
+    assert "await approval" not in page            # pending user approvals stay admin-only
+    assert 'href="/profile"' in page and lee.get("/profile").status_code == 200
+    assert "Beta" in page and page.count(">Team Leader</span>") == 1 and ">Member</span>" in page
+    assert "data-notifications" not in sam.get("/me/projects").get_data(as_text=True)
+
+
+def test_demote_admin_to_team_leader_or_member(app, admin):
+    a, b = new_project(admin, "Alpha"), new_project(admin, "Beta")
+    pat, pat_id = register(app, admin, "pat")
+    post(admin, f"/admin/users/{pat_id}", {"action": "promote"})
+    assert rows(app, "SELECT role FROM users WHERE id = ?", pat_id) == [("admin",)]
+    # Pat has no contributor record yet (admins need none): demotion creates one.
+    post(admin, f"/admin/users/{pat_id}",
+         {"action": "set_role", "new_role": "team_leader", "project_ids": [str(a), str(b)]})
+    assert rows(app, "SELECT role FROM users WHERE id = ?", pat_id) == [("contributor",)]
+    assert rows(app, "SELECT project_id, access_level FROM project_members ORDER BY project_id") == [
+        (a, "team_leader"), (b, "team_leader")]
+    assert pat.get("/admin/users").status_code == 403            # admin powers gone at once
+    assert pat.get("/admin/pending").status_code == 200
+    assert pat.get(f"/admin/projects/{a}").status_code == 200
+    assert ">Team Leader</span>" in pat.get("/me/projects").get_data(as_text=True)
+    assert "team-leaders" in admin.get("/admin/users").get_data(as_text=True)
+
+    post(admin, f"/admin/users/{pat_id}", {"action": "set_role", "new_role": "member"})
+    assert rows(app, "SELECT access_level FROM project_members ORDER BY project_id") == [
+        ("member",), ("member",)]                                 # memberships kept, leadership gone
+    assert pat.get("/admin/pending").status_code == 403
+    assert ">Member</span>" in pat.get("/me/projects").get_data(as_text=True)
+
+    # Team leader needs a project; administrator needs an approved account; no self-demotion.
+    sam, sam_id = register(app, admin, "sam")
+    post(admin, f"/admin/users/{sam_id}", {"action": "set_role", "new_role": "team_leader"},
+         headers={"Referer": f"/admin/users/{sam_id}"})
+    assert rows(app, "SELECT COUNT(*) FROM project_members m JOIN contributors c ON c.id = m.contributor_id "
+                     "WHERE c.user_id = ? AND m.access_level = 'team_leader'", sam_id) == [(0,)]
+    _pending, pending_id = register(app, admin, "newbie", approve=False)
+    post(admin, f"/admin/users/{pending_id}", {"action": "set_role", "new_role": "admin"},
+         headers={"Referer": f"/admin/users/{pending_id}"})
+    assert rows(app, "SELECT role FROM users WHERE id = ?", pending_id) == [("contributor",)]
+    own_id = rows(app, "SELECT id FROM users WHERE username = 'admin'")[0][0]
+    post(admin, f"/admin/users/{own_id}",
+         {"action": "set_role", "new_role": "member", "project_ids": [str(a)]},
+         headers={"Referer": f"/admin/users/{own_id}"})
+    assert rows(app, "SELECT role FROM users WHERE id = ?", own_id) == [("admin",)]
+
+
+def test_admin_deletes_project_permanently(app, admin):
+    a, b = new_project(admin, "Alpha"), new_project(admin, "Beta")
+    lee, lee_id = register(app, admin, "lee")
+    shared = add_member(app, admin, a, full_name="Shared Person")
+    person = rows(app, "SELECT contributor_id FROM project_members WHERE id = ?", shared)[0][0]
+    add_member(app, admin, b, source=f"person:{person}")
+    lee_a = add_member(app, admin, a, source=f"user:{lee_id}")
+    entry_a = add_entry(app, admin, a, shared, "Alpha only work")
+    entry_b_member = rows(app, "SELECT id FROM project_members WHERE project_id = ?", b)[0][0]
+    add_entry(app, admin, b, entry_b_member, "Beta work")
+    post(admin, f"/admin/projects/{a}/tasks",
+         {"title": "Alpha task", "status": "todo", "visible_to_members": "1", "assignees": str(shared)})
+    connection = sqlite3.connect(app.config["DATABASE"])
+    connection.execute("UPDATE project_members SET access_level = 'team_leader' WHERE id = ?", (lee_a,))
+    connection.commit()
+    connection.close()
+    assert "Delete project permanently" in admin.get(f"/admin/projects/{a}").get_data(as_text=True)
+    assert "Delete project" not in lee.get(f"/admin/projects/{a}").get_data(as_text=True)
+
+    assert post(lee, f"/admin/projects/{a}/delete", {"confirm_name": "Alpha"}).status_code == 403
+    post(admin, f"/admin/projects/{a}/delete", {"confirm_name": "Alph"},
+         headers={"Referer": f"/admin/projects/{a}"})
+    assert rows(app, "SELECT name FROM projects WHERE id = ?", a) == [("Alpha",)]   # wrong name: kept
+    post(admin, f"/admin/projects/{a}/delete", {"confirm_name": "alpha"})           # exact (any case)
+    assert rows(app, "SELECT name FROM projects ORDER BY id") == [("Beta",)]
+    assert rows(app, "SELECT title FROM contributions") == [("Beta work",)]
+    assert rows(app, "SELECT COUNT(*) FROM tasks") == [(0,)]
+    assert rows(app, "SELECT project_id FROM project_members") == [(b,)]
+    assert rows(app, "SELECT id FROM contributors WHERE id = ?", person) == [(person,)]   # person kept
+    assert rows(app, "SELECT id FROM users WHERE id = ?", lee_id) == [(lee_id,)]
+    assert rows(app, "SELECT project_id, summary FROM activity_logs WHERE action = 'project_deleted'") == [
+        (None, f"Project deleted: Alpha (#{a}) — 1 contribution(s), 1 task(s), 2 member link(s) removed")]
+    assert "Alpha" not in admin.get("/admin/projects").get_data(as_text=True)
+    # Lee led only Alpha, so with it gone she is a plain contributor again: 403 from the admin area.
+    assert lee.get(f"/admin/projects/{a}").status_code == 403
+    assert lee.get(f"/me/projects/{a}").status_code == 404
+
+    post(admin, f"/admin/projects/{b}/status", {"status": "archived"})
+    post(admin, f"/admin/projects/{b}/delete", {"confirm_name": "Beta"})   # archived deletes too
+    assert rows(app, "SELECT COUNT(*) FROM projects") == [(0,)]

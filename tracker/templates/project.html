@@ -4,7 +4,8 @@
 <p class="muted">Start {{ project.start_date or '—' }} · Target {{ project.target_date or '—' }}</p>
 <div class="actions">
   {% if project.status != 'archived' %}<a class="button primary" href="{{ url_for('admin.contribution_new', project_id=project.id) }}">Add contribution</a>
-  <a class="button" href="{{ url_for('admin.project_edit', project_id=project.id) }}">Edit project</a>{% endif %}
+  {% if g.user.role == 'admin' %}<a class="button" href="{{ url_for('admin.project_edit', project_id=project.id) }}">Edit project</a>{% endif %}{% endif %}
+  {% if g.user.role == 'admin' %}
   {% set moves = {'planned': [('active','Start project'),('archived','Archive')],
                   'active': [('completed','Mark completed'),('archived','Archive'),('planned','Back to planned')],
                   'completed': [('active','Reopen'),('archived','Archive')],
@@ -16,7 +17,19 @@
       {% if project.status in ('completed','archived') and target == 'active' %}<input type="hidden" name="confirm" value="yes">{% endif %}
       <button>{{ text }}</button></form>
   {% endfor %}
+  {% endif %}
 </div>
+{% if g.user.role == 'admin' %}
+<section class="card danger-zone"><h2>Delete project</h2>
+  <p class="muted">Permanently deletes "{{ project.name }}", including its tasks, membership links and contributions. Contributor records and login accounts are kept, and a summary stays in the activity log. This cannot be undone — archive the project instead if you might reopen it.</p>
+  <form method="post" action="{{ url_for('admin.project_delete', project_id=project.id) }}" class="stack narrow"
+    data-confirm="Permanently delete '{{ project.name }}' and all its tasks and contributions? Contributor accounts are kept. This cannot be undone." data-confirm-title="Delete project?" data-confirm-label="Delete project">
+    {% include 'csrf.html' %}
+    <label>Type the project name to confirm<input name="confirm_name" required autocomplete="off" placeholder="{{ project.name }}"></label>
+    <div><button class="danger">Delete project permanently</button></div>
+  </form>
+</section>
+{% endif %}
 <section class="card"><h2>Progress</h2>{{ ui.progress(progress) }}</section>
 <div class="stats">{{ ui.stat(tasks.total, 'Tasks') }}{{ ui.stat(tasks.done, 'Tasks done') }}{{ ui.stat(summary.total, 'Entries (filtered)') }}{{ ui.stat(members, 'Contributors') }}</div>
 {{ ui.filters(people=people, search=false) }}

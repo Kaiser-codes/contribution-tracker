@@ -14,6 +14,7 @@ STATUSES = ["pending", "in_progress", "completed", "needs_revision"]
 PROJECT_STATUSES = ["active", "planned", "completed", "archived"]
 TASK_STATUSES = ["todo", "in_progress", "done", "cancelled"]
 MEMBER_STATUSES = ["active", "inactive", "removed"]
+ACCESS_LEVELS = ["member", "team_leader"]
 EFFORT_UNITS = ["hours", "points", "peso"]
 LABELS = {
     "todo": "To do", "in_progress": "In progress", "done": "Done", "cancelled": "Cancelled",
@@ -23,6 +24,8 @@ LABELS = {
     "not_required": "Not required", "deactivated": "Deactivated",
     "admin_manual": "Recorded by admin", "user_submission": "Submitted by contributor",
     "peso": "Peso", "points": "Points", "hours": "Hours",
+    "admin": "Admin", "contributor": "Member", "member": "Member",
+    "team_leader": "Team Leader",
 }
 
 
@@ -95,6 +98,42 @@ def project_or_404(project_id, writable=False):
     if writable and project["status"] == "archived":
         raise Invalid("This project is archived and read-only. Reopen it to make changes.")
     return project
+
+
+def led_project_ids(user):
+    """Projects this user leads (active team-leader memberships). Admins lead everything."""
+    if not user:
+        return []
+    if user["role"] == "admin":
+        return [row["id"] for row in db.query("SELECT id FROM projects ORDER BY name COLLATE NOCASE")]
+    rows = db.query("""SELECT m.project_id FROM project_members m
+        JOIN contributors c ON c.id = m.contributor_id
+        WHERE c.user_id = ? AND m.access_level = 'team_leader'
+          AND m.membership_status = 'active'""", (user["id"],))
+    return [row["project_id"] for row in rows]
+
+
+def is_team_leader(user):
+    """True when a non-admin leads at least one project."""
+    return bool(user) and user["role"] != "admin" and bool(led_project_ids(user))
+
+
+def leads_project(user, project_id):
+    if not user:
+        return False
+    if user["role"] == "admin":
+        return True
+    return project_id in led_project_ids(user)
+
+
+def effective_role(user, membership=None):
+    """The role to show for a user, optionally within one project membership."""
+    if user and user["role"] == "admin":
+        return "admin"
+    if membership and membership["access_level"] == "team_leader" \
+            and membership["membership_status"] == "active":
+        return "team_leader"
+    return "member"
 
 
 def row_in_project(table, row_id, project_id):

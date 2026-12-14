@@ -23,6 +23,7 @@
       <option value="registered" {% if kind == 'registered' %}selected{% endif %}>Registered members ({{ counts.registered }})</option>
       <option value="no-account" {% if kind == 'no-account' %}selected{% endif %}>Contributors without an account ({{ counts['no-account'] }})</option>
       <option value="admins" {% if kind == 'admins' %}selected{% endif %}>Administrators ({{ counts.admins }})</option>
+      <option value="team-leaders" {% if kind == 'team-leaders' %}selected{% endif %}>Team Leaders ({{ counts['team-leaders'] }})</option>
     </select>
   </label>
   <button class="filter-submit">Filter</button> <a href="{{ url_for('admin.users') }}">Clear</a>
@@ -46,7 +47,7 @@
 {% else %}
 <article class="card">
   <h2><a href="{{ url_for('admin.user_profile', user_id=p.id) }}">{{ p.full_name }}</a> <small class="muted">User #{{ p.id }} · {{ p.username }} {{ p.email or '' }}</small></h2>
-  <p>{{ p.role|capitalize }} {{ ui.badge(p.account_status) }} <span class="muted">· {{ p.projects }} active project(s) · {{ p.contributions }} contribution(s) · last sign-in {{ p.last_login_at or 'never' }}{% if p.linked_name %} · contributor record: {{ p.linked_name }}{% endif %}</span></p>
+  <p>{% if p.role == 'admin' %}{{ ui.role_badge('admin') }}{% elif p.led_projects %}{{ ui.role_badge('team_leader') }} <span class="muted">leads: {{ p.led_projects }}</span>{% else %}{{ ui.role_badge('member') }}{% endif %} {{ ui.badge(p.account_status) }} <span class="muted">· {{ p.projects }} active project(s) · {{ p.contributions }} contribution(s) · last sign-in {{ p.last_login_at or 'never' }}{% if p.linked_name %} · contributor record: {{ p.linked_name }}{% endif %}</span></p>
   {% set action = url_for('admin.user_action', user_id=p.id) %}
   <div class="user-actions">
     <a class="button" href="{{ url_for('admin.user_profile', user_id=p.id) }}">View profile</a>
@@ -86,6 +87,21 @@
       {{ ui.password_field('Temporary password', 'password', 'temp-password-' ~ p.id, 'new-password',
            hint='At least ' ~ password_min_length ~ ' characters. The user will be signed out everywhere and should change it after logging in.',
            minlength=password_min_length) }}<button>Set password</button></form>
+  </details>{% endif %}
+  {% if p.id != g.user.id %}
+  <details><summary>Change role &amp; projects</summary>
+    <form method="post" action="{{ action }}" class="filters">{% include 'csrf.html' %}<input type="hidden" name="action" value="set_role">
+      <label>Role<select name="new_role">
+        <option value="admin" {% if p.role == 'admin' %}selected{% endif %}>Administrator</option>
+        <option value="team_leader">Team Leader</option>
+        <option value="member" {% if p.role != 'admin' %}selected{% endif %}>Member</option>
+      </select></label>
+      <fieldset><legend>Projects to lead (team leader) or belong to (member)</legend>
+        {% set led_now = (p.led_project_ids or '').split(',') %}
+        {% for pr in projects %}<label class="check"><input type="checkbox" name="project_ids" value="{{ pr.id }}" {% if pr.id|string in led_now %}checked{% endif %} {% if pr.status == 'archived' %}disabled{% endif %}> {{ pr.name }} <span class="muted">({{ label(pr.status) }})</span></label>{% endfor %}
+        <span class="field-hint">Team leaders only work in the ticked projects and cannot manage accounts, members, or project settings. Demoting an administrator here keeps their existing memberships unless you untick a project.</span>
+      </fieldset>
+      <button class="primary">Save role</button></form>
   </details>{% endif %}
 </article>
 {% endif %}

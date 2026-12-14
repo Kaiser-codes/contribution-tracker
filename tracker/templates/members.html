@@ -2,10 +2,10 @@
 {% block content %}{% include 'project_nav.html' %}
 {% if removed_count %}<p class="muted">{% if show_removed %}<a href="{{ url_for('admin.members', project_id=project.id) }}">Hide removed contributors</a>{% else %}<a href="{{ url_for('admin.members', project_id=project.id, show='removed') }}">Show removed contributors ({{ removed_count }})</a> — removed contributors no longer appear here by default.{% endif %}</p>{% endif %}
 {% if members %}<div class="scroll"><table class="sortable">
-<thead><tr><th>Name</th><th>ID</th><th>Role</th><th>Username / email</th><th>Joined</th><th>Membership</th><th>Account</th><th>Entries</th><th>Action</th></tr></thead>
+<thead><tr><th>Name</th><th>ID</th><th>Role</th><th>Access</th><th>Username / email</th><th>Joined</th><th>Membership</th><th>Account</th><th>Entries</th><th>Action</th></tr></thead>
 <tbody>{% for m in members %}<tr>
   <td><a href="{{ url_for('admin.member_detail', project_id=project.id, member_id=m.id) }}">{{ m.full_name }}</a></td>
-  <td>#{{ m.person_id }}</td><td>{{ m.project_role }}</td><td>{{ m.username or '' }} {{ m.email or '' }}</td><td>{{ m.joined_at }}</td>
+  <td>#{{ m.person_id }}</td><td>{{ m.project_role }}</td><td>{{ ui.role_badge(m.access_level) }}</td><td>{{ m.username or '' }} {{ m.email or '' }}</td><td>{{ m.joined_at }}</td>
   <td>{{ ui.badge(m.membership_status) }}</td><td>{{ 'Has account' if m.user_id else 'No account' }}</td><td>{{ m.entries }}</td>
   <td>{% if m.membership_status == 'removed' %}<span class="muted">Removed</span>{% elif project.status != 'archived' %}<form method="post" action="{{ url_for('admin.member_remove', project_id=project.id, member_id=m.id) }}" data-confirm="Remove {{ m.full_name }} from this project? They will no longer see or submit to it. Their recorded contributions stay." data-confirm-title="Remove contributor?" data-confirm-label="Remove">{% include 'csrf.html' %}<button class="danger btn-small">Remove</button></form>{% endif %}</td></tr>{% endfor %}</tbody>
 </table></div>{% else %}<p class="empty">{% if removed_count %}No contributors to show.{% else %}No contributors yet. Add the first one below.{% endif %}</p>{% endif %}
@@ -22,6 +22,7 @@
     <label class="check"><input type="checkbox" name="different_person" value="yes"> This is a different person with the same name</label>
   </fieldset>
   <label>Role in this project<input name="project_role" maxlength="100"></label>
+  <label>Access<select name="access_level"><option value="member" selected>Member</option><option value="team_leader">Team Leader</option></select><span class="field-hint">A team leader needs a login account; they can review submissions and manage contributions and tasks in this project only.</span></label>
   <label>Date joined<input type="date" name="joined_at"></label>
   <label>Notes<textarea name="notes" rows="2"></textarea></label>
   <button class="primary">Add contributor</button>

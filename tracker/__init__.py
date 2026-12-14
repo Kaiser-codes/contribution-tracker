@@ -98,10 +98,24 @@ def create_app(data_dir=None, testing=False) -> Flask:
 
     @app.context_processor
     def template_globals():
-        globals_ = dict(csrf_token=csrf_token, projects_for_switcher=admin.project_choices, label=lambda v: services.LABELS.get(v, v),
+        def projects_for_switcher():
+            if not g.user:
+                return []
+            if g.user["role"] == "admin":
+                return admin.project_choices()
+            ids = services.led_project_ids(g.user)
+            if not ids:
+                return []
+            marks = ", ".join("?" for _ in ids)
+            return db.query(f"SELECT id, name, status FROM projects WHERE id IN ({marks}) "
+                            "ORDER BY status = 'archived', name COLLATE NOCASE", ids)
+
+        globals_ = dict(csrf_token=csrf_token, projects_for_switcher=projects_for_switcher,
+                        label=lambda v: services.LABELS.get(v, v),
                         CATEGORIES=services.CATEGORIES, STATUSES=services.STATUSES,
                         password_min_length=auth.password_min_length(),
-                        notifications=[], notification_count=0, pending_users_count=0)
+                        notifications=[], notification_count=0, pending_users_count=0,
+                        is_team_leader=False)
         if g.user and g.user["role"] == "admin":
             from . import stats
             globals_["notifications"] = stats.contributions({"review": "pending"}, limit=5)
@@ -109,6 +123,18 @@ def create_app(data_dir=None, testing=False) -> Flask:
                 "SELECT COUNT(*) AS n FROM contributions WHERE deleted_at IS NULL AND review_status = 'pending'")["n"]
             globals_["pending_users_count"] = db.one(
                 "SELECT COUNT(*) AS n FROM users WHERE account_status = 'pending'")["n"]
+        elif g.user:
+            from . import stats
+            led = services.led_project_ids(g.user)
+            globals_["is_team_leader"] = bool(led)
+            if led:
+                marks = ", ".join("?" for _ in led)
+                globals_["notifications"] = stats.contributions(
+                    {"review": "pending", "projects": led}, limit=5)
+                globals_["notification_count"] = db.one(
+                    f"""SELECT COUNT(*) AS n FROM contributions WHERE deleted_at IS NULL
+                        AND review_status = 'pending' AND project_id IN ({marks})""", led)["n"]
+                # pending_users_count stays 0: account approvals are admin-only.
         return globals_
 
     @app.after_request

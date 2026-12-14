@@ -32,6 +32,14 @@
     {{ link('admin.reports', 'Reports / export', 'chart') }}
     {{ link('admin.activity', 'Activity log', 'activity') }}
     {{ link('admin.settings', 'Settings / backup', 'sliders') }}
+  {% elif is_team_leader %}
+    <small>Team leader</small>
+    {{ link('member.dashboard', 'My dashboard', 'dashboard') }}
+    {{ link('member.projects', 'My projects', 'folder') }}
+    {{ link('admin.pending', 'Pending submissions', 'inbox') }}
+    {{ link('admin.contributions', 'Contributions', 'list') }}
+    {{ link('member.contributions', 'My contributions', 'list') }}
+    {{ link('member.submit', 'Submit contribution', 'plus-circle') }}
   {% else %}
     {{ link('member.dashboard', 'My dashboard', 'dashboard') }}
     {{ link('member.projects', 'My projects', 'folder') }}
@@ -41,7 +49,7 @@
     {{ link('auth.profile', 'Profile', 'user') }}
     <form method="post" action="{{ url_for('auth.logout') }}" id="signout-form" data-confirm="Are you sure you want to sign out of Contribution Tracker?" data-confirm-title="Sign out?" data-confirm-label="Sign out">{% include 'csrf.html' %}<button class="linkish" title="Sign out">{{ icon('logout') }}<span class="nav-label">Sign out</span></button></form>
   </div>
-  {% if g.user.role == 'admin' %}
+  {% if g.user.role == 'admin' or is_team_leader %}
   <div class="notifications" data-notifications>
     <button type="button" class="linkish notification-btn" aria-expanded="false" aria-controls="notification-panel" aria-label="Notifications{% if notification_count %}: {{ notification_count }} pending submission(s){% endif %}" title="Notifications">
       <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-bell"></use></svg><span class="nav-label">Notifications</span>{% if notification_count %}<span class="bell-badge">{{ notification_count }}</span>{% endif %}
@@ -57,7 +65,7 @@
   </button>
 </nav>
 {% endif %}
-{% if g.user and g.user.role == 'admin' %}
+{% if g.user and (g.user.role == 'admin' or is_team_leader) %}
     <div class="notification-panel" id="notification-panel" hidden role="dialog" aria-label="Pending submissions">
       <div class="notification-panel-head"><h3>Pending submissions</h3><button type="button" class="icon-btn notification-close" aria-label="Close notifications" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><use width="24" height="24" href="{{ url_for('static', filename='icons.svg') }}#icon-x"></use></svg></button></div>
       {% if notifications %}

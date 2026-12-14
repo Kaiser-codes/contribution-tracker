@@ -5,6 +5,7 @@
 <form method="post" class="card stack">{% include 'csrf.html' %}
   <label>Display name<input name="full_name" value="{{ person.full_name }}" required></label>
   <label>Role in this project<input name="project_role" value="{{ membership.project_role }}"></label>
+  <label>Access in this project<select name="access_level" {% if not person.user_id %}disabled{% endif %}><option value="member" {% if membership.access_level == 'member' %}selected{% endif %}>Member</option><option value="team_leader" {% if membership.access_level == 'team_leader' %}selected{% endif %}>Team Leader</option></select>{% if not person.user_id %}<span class="field-hint">Team leaders need a login account; this contributor has none yet.</span>{% endif %}<span class="field-hint">Team leaders can review submissions and manage contributions and tasks in this project only — not accounts, members, or project settings.</span></label>
   <label>Responsibilities<textarea name="responsibilities" rows="3">{{ membership.responsibilities }}</textarea></label>
   <label>Notes (admins only)<textarea name="notes" rows="2">{{ membership.notes }}</textarea></label>
   <label>Membership<select name="membership_status">{{ ui.options(['active','inactive','removed'], membership.membership_status) }}</select></label>

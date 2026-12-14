@@ -13,6 +13,7 @@ bp = Blueprint("member", __name__, url_prefix="/me")
 def my_memberships(project_id=None):
     extra, params = ("AND p.id = ?", [g.user["id"], project_id]) if project_id else ("", [g.user["id"]])
     return db.query(f"""SELECT m.id AS member_id, m.project_role, m.responsibilities, m.membership_status,
+          m.access_level,
           p.* FROM project_members m JOIN contributors c ON c.id = m.contributor_id
         JOIN projects p ON p.id = m.project_id
         WHERE c.user_id = ? AND m.membership_status != 'removed' {extra} ORDER BY p.updated_at DESC""", params)
@@ -39,6 +40,15 @@ def can_submit(membership):
             and membership["status"] in ("planned", "active"))
 
 
+def pending_reviews_count(project_ids):
+    if not project_ids:
+        return 0
+    marks = ", ".join("?" for _ in project_ids)
+    return db.one(f"""SELECT COUNT(*) AS n FROM contributions
+        WHERE deleted_at IS NULL AND review_status = 'pending'
+          AND project_id IN ({marks})""", project_ids)["n"]
+
+
 @bp.route("/")
 @login_required
 def dashboard():
@@ -49,7 +59,9 @@ def dashboard():
     counts = dict(projects=len(projects), entries=len(entries),
                   completed=sum(1 for e in entries if e["is_completed"] and e["review_status"] in ("not_required", "approved")),
                   pending=sum(1 for e in entries if e["review_status"] == "pending"))
-    return render_template("me_dashboard.html", projects=projects, counts=counts, entries=entries[:8])
+    led = services.led_project_ids(g.user) if g.user["role"] != "admin" else []
+    return render_template("me_dashboard.html", projects=projects, counts=counts, entries=entries[:8],
+                           is_leader=bool(led), review_pending=pending_reviews_count(led))
 
 
 @bp.route("/projects")
@@ -67,10 +79,13 @@ def project(project_id):
           AND a.member_id = ?) AS mine FROM tasks t WHERE t.project_id = ? AND t.visible_to_members = 1
           AND t.status != 'cancelled'
         ORDER BY t.status IN ('done','cancelled'), t.due_date, t.id""", (membership["member_id"], project_id))
+    leads = (g.user["role"] != "admin" and membership["access_level"] == "team_leader"
+             and membership["membership_status"] == "active")
     return render_template("me_project.html", project=membership, tasks=tasks,
                            progress=stats.project_progress(project_id),
                            entries=stats.contributions({"member": membership["member_id"]}),
-                           can_submit=can_submit(membership))
+                           can_submit=can_submit(membership), is_leader=leads,
+                           review_pending=pending_reviews_count([project_id]) if leads else 0)
 
 
 @bp.route("/contributions")

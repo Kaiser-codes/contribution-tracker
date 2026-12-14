@@ -6,7 +6,8 @@ effort where you need a trustworthy record of who did what.
 
 An administrator manages multiple independent projects, adds contributors (with or
 without login accounts), records work manually, and reviews user-submitted entries
-before they count toward progress. Dashboards show project completion, contributor
+before they count toward progress. Team leaders can be appointed per project to help
+review submissions and manage contributions and tasks in just the projects they lead. Dashboards show project completion, contributor
 leaderboards, category breakdowns, and recent activity — all calculated live from
 the database. Data is stored in a standard app-data folder on your own computer, so
 it survives browser closes, server restarts, and reboots.
@@ -31,6 +32,15 @@ no build step is needed.)
 - Secure first-admin setup (no default password), role-based access, registration
   with admin approval, invitation codes, admin-created accounts (e.g. `[TEST]` dummies,
   assignable to projects and contributions like any member)
+- Three access levels: administrators (everything), **team leaders** (per-project — they
+  can review pending submissions and manage contributions and tasks, including assigning
+  tasks to members, only in projects they lead, and cannot manage accounts, members, or
+  project settings), and plain members. Admins can promote/demote accounts between these
+  from Users (the last active administrator can never be demoted, deactivated, or deleted),
+  and project cards show the viewer's Admin / Team Leader / Member badge
+- Permanent project deletion (administrators only, typed-name confirmation): removes the
+  project's tasks, membership links, and contributions while keeping contributor records,
+  accounts, and an activity-log summary
 - Argon2id password hashing, CSRF protection, per-session tokens, login rate-limiting,
   trusted-host check, security headers
 - Automatic database creation/migration at startup, safe backup and restore,
@@ -162,7 +172,7 @@ codes, CSRF/rate-limiting, CSV export, and backup/restore.
       __init__.py           app factory, CSRF, security headers
       db.py                 SQLite access + migrations runner
       migrations/001_init.sql   database schema (never edit once data exists;
-                                add new changes as 002_*.sql)
+                                add new changes as the next numbered 00N_*.sql)
       auth.py               setup, register, login, profile
       admin.py              projects, members, tasks, contributions, users, reports
       member.py             contributor dashboard and submissions
@@ -187,14 +197,16 @@ A hosted site cannot write to your own computer's files.
 
 ## Status
 
-**Completed:** admin setup and login, roles, registration with approval, invitation codes,
-multiple projects with lifecycle and reopen confirmation, contributors, tasks with assignees,
+**Completed:** admin setup and login, roles incl. per-project team leaders and
+promotion/demotion, registration with approval, invitation codes,
+multiple projects with lifecycle, reopen confirmation and permanent deletion, contributors,
+tasks with assignees,
 manual and submitted contributions, review queue, completion checkboxes, audit history,
 dashboards, filters and search, sortable tables, CSV export, backup and restore, responsive layout.
 
 **Not built (deferred):** email delivery and self-service password reset, file uploads
-(evidence is a link or text), graphical charts beyond bars, notifications, per-project
-permissions, hosted deployment, restore from the web page, permanent project deletion.
+(evidence is a link or text), graphical charts beyond bars, notifications, hosted
+deployment, restore from the web page.
 
 **Known limits:**
 - If the server rejects a form (for example a duplicate name), you have to type the form again.

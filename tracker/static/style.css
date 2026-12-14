@@ -425,6 +425,8 @@ code {
 .badge.completed, .badge.done, .badge.approved { background: var(--badge-green-bg); color: var(--badge-green-fg); border-color: var(--badge-green-line); }
 .badge.pending, .badge.planned { background: var(--badge-amber-bg); color: var(--badge-amber-fg); border-color: var(--badge-amber-line); }
 .badge.needs_revision, .badge.rejected, .badge.removed, .badge.deactivated { background: var(--badge-red-bg); color: var(--badge-red-fg); border-color: var(--badge-red-line); }
+.badge.admin { background: var(--accent); color: #fff; border-color: var(--accent); }
+.badge.team_leader { background: var(--badge-amber-bg); color: var(--badge-amber-fg); border-color: var(--badge-amber-line); }
 
 /* ---------- Progress ---------- */
 @keyframes fill {

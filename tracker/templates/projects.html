@@ -26,7 +26,7 @@
       </div>
       <span class="ring-wrap" role="img" aria-label="{{ pr.percent }}% complete: {{ pr.done }} of {{ pr.total }} {{ pr.basis }}"><svg class="ring-svg" viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-bg" cx="18" cy="18" r="15.9155"/><circle class="ring-fg" cx="18" cy="18" r="15.9155" pathLength="100" stroke-dasharray="{{ pr.percent }} 100"/></svg><span class="ring-val">{{ pr.percent }}%</span></span>
       <div class="project-meta">
-        {{ ui.badge(p.status) }}
+        {{ ui.badge(p.status) }} {{ ui.role_badge('admin') }}
         <span class="muted">{{ p.members }} contributor(s)</span>
         <span class="muted">{{ pr.done }}/{{ pr.total }} {{ pr.basis }}</span>
         <span class="muted">Updated {{ p.updated_at[:10] }}</span>

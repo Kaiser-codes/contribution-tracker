@@ -1,11 +1,13 @@
 <header class="title">
-  <div><h1>{{ project.name }}</h1><span class="badge {{ project.status }}">{{ label(project.status) }}</span></div>
+  <div><h1>{{ project.name }}</h1><span class="badge {{ project.status }}">{{ label(project.status) }}</span>
+  {% if g.user.role == 'admin' %}<span class="badge admin">Admin</span>{% elif is_team_leader %}<span class="badge team_leader">Team Leader</span>{% endif %}</div>
   {% set switch = projects_for_switcher() %}
   <label>Switch project<select class="switcher">{% for p in switch %}<option value="{{ url_for('admin.project', project_id=p.id) }}" {% if p.id == project.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>
 </header>
 {% if project.status == 'archived' %}<p class="flash warn">Archived: read-only. Reopen it from the Overview tab to make changes.</p>{% endif %}
 <nav class="tabs" aria-label="Project">
-  {% for key, endpoint, text in [('overview','admin.project','Overview'),('members','admin.members','Contributors'),('contributions','admin.project_contributions','Contributions'),('tasks','admin.tasks','Tasks')] %}
+  {% set tabs = [('overview','admin.project','Overview')] + ([('members','admin.members','Contributors')] if g.user.role == 'admin' else []) + [('contributions','admin.project_contributions','Contributions'),('tasks','admin.tasks','Tasks')] %}
+  {% for key, endpoint, text in tabs %}
     <a href="{{ url_for(endpoint, project_id=project.id) }}" {% if tab == key %}aria-current="page"{% endif %}>{{ text }}</a>
   {% endfor %}
 </nav>

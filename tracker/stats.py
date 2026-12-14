@@ -38,6 +38,13 @@ def where_clause(filters):
     if filters.get("q"):
         clauses.append("(c.title LIKE ? OR c.description LIKE ? OR pe.full_name LIKE ?)")
         params += [f"%{filters['q']}%"] * 3
+    if filters.get("projects") is not None:
+        ids = [int(p) for p in filters["projects"] if str(p).isdigit()]
+        if ids:
+            clauses.append(f"c.project_id IN ({', '.join('?' for _ in ids)})")
+            params += ids
+        else:
+            clauses.append("1 = 0")   # an empty scope (e.g. leads nothing) matches nothing
     return " AND ".join(clauses), params
 
 
@@ -122,6 +129,13 @@ def _add_task_counts(people, filters):
         if filters.get(key):
             clauses.append(sql)
             params.append(filters[key])
+    if filters.get("projects") is not None:
+        ids = [int(p) for p in filters["projects"] if str(p).isdigit()]
+        if ids:
+            clauses.append(f"t.project_id IN ({', '.join('?' for _ in ids)})")
+            params += ids
+        else:
+            clauses.append("1 = 0")
     rows = db.query(f"""SELECT pe.id, pe.full_name, COUNT(*) AS n, MAX(substr(t.completed_at,1,10)) AS latest
         FROM task_assignees a JOIN tasks t ON t.id = a.task_id
         JOIN project_members m ON m.id = a.member_id JOIN contributors pe ON pe.id = m.contributor_id

@@ -1,8 +1,9 @@
 {% extends 'base.html' %}{% import 'macros.html' as ui with context %}
 {% block content %}<h1>My dashboard</h1>
-<div class="stats">{{ ui.stat(counts.projects, 'My projects') }}{{ ui.stat(counts.entries, 'My entries') }}{{ ui.stat(counts.completed, 'Completed') }}{{ ui.stat(counts.pending, 'Awaiting review') }}</div>
+<div class="stats">{{ ui.stat(counts.projects, 'My projects') }}{{ ui.stat(counts.entries, 'My entries') }}{{ ui.stat(counts.completed, 'Completed') }}{{ ui.stat(counts.pending, 'Awaiting review') }}{% if is_leader %}{{ ui.stat(review_pending, 'Pending reviews in your projects') }}{% endif %}</div>
+{% if is_leader and review_pending %}<p class="flash warn">{{ review_pending }} submission(s) in projects you lead await review. <a href="{{ url_for('admin.pending') }}">Review them</a>.</p>{% endif %}
 <h2>Projects</h2>
-<div class="grid three">{% for p, pr in projects %}<article class="card"><h3><a href="{{ url_for('member.project', project_id=p.id) }}">{{ p.name }}</a></h3>{{ ui.badge(p.status) }}{{ ui.progress(pr) }}</article>
+<div class="grid three">{% for p, pr in projects %}<article class="card"><h3><a href="{{ url_for('member.project', project_id=p.id) }}">{{ p.name }}</a></h3>{{ ui.badge(p.status) }} {{ ui.role_badge('team_leader' if p.access_level == 'team_leader' and p.membership_status == 'active' else 'admin' if g.user.role == 'admin' else 'member') }}{% if p.project_role %}<p class="muted">{{ p.project_role }}</p>{% endif %}{{ ui.progress(pr) }}</article>
 {% else %}<p class="empty">You are not on a project yet. Ask your administrator to add you.</p>{% endfor %}</div>
 <section class="card"><h2>Recent contributions</h2>{{ ui.entries(entries, empty='Nothing recorded yet.') }}</section>
 {% endblock %}
